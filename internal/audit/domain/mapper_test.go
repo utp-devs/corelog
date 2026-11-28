@@ -39,7 +39,7 @@ func TestMapperRulesTable(t *testing.T) {
 		{"project role changed", "project.role_changed", map[string]any{"actor_name": "Ana", "member_name": "Luis", "role": "lead"}, "Ana cambió el rol de Luis en el proyecto a lead", "project"},
 		{"login", "auth.login", map[string]any{"actor_name": "Ana"}, "Ana inició sesión", "user"},
 		{"login failed", "auth.login_failed", map[string]any{}, "Un usuario no pudo iniciar sesión", "user"},
-		{"2fa enabled", "auth.2fa_enabled", map[string]any{"actor_name": "Ana"}, "Ana activó la autenticación en dos pasos", "user"},
+		{"2fa enabled", "user.two_factor_enabled", map[string]any{"actor_name": "Ana"}, "Ana activó la autenticación en dos pasos", "user"},
 		{"token created", "auth.token_created", map[string]any{"actor_name": "Ana"}, "Ana creó un token de acceso", "api_token"},
 	}
 	for _, tt := range tests {

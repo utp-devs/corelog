@@ -14,9 +14,13 @@ import (
 
 // Event types published by the project lifecycle operations.
 const (
-	EventProjectArchived = "project.archived"
-	EventProjectRestored = "project.restored"
-	EventProjectDeleted  = "project.deleted"
+	EventProjectCreated     = "project.created"
+	EventProjectUpdated     = "project.updated"
+	EventProjectArchived    = "project.archived"
+	EventProjectRestored    = "project.restored"
+	EventProjectDeleted     = "project.deleted"
+	EventProjectMemberAdded = "project.member_added"
+	EventProjectRoleChanged = "project.role_changed"
 )
 
 const (
@@ -82,16 +86,25 @@ func (s *ProjectService) CreateProject(ctx context.Context, actorID, orgID uuid.
 		if err := creator.CreateWithMembers(ctx, project, lead, members, teams); err != nil {
 			return nil, err
 		}
+		if err := s.publish(ctx, project, actorID, EventProjectCreated); err != nil {
+			return nil, err
+		}
 		return project, nil
 	}
 	if len(members) > 0 || len(teams) > 0 {
 		return nil, domain.ErrInvalidProject
 	}
-	if err := s.repo.Save(ctx, project); err != nil {
-		return nil, err
-	}
-	lead.ProjectID = project.ID
-	if err := s.memberRepo.Add(ctx, lead); err != nil {
+	err = s.inTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, project); err != nil {
+			return err
+		}
+		lead.ProjectID = project.ID
+		if err := s.memberRepo.Add(ctx, lead); err != nil {
+			return err
+		}
+		return s.publish(ctx, project, actorID, EventProjectCreated)
+	})
+	if err != nil {
 		return nil, err
 	}
 	return project, nil
@@ -227,15 +240,24 @@ func (s *ProjectService) persistWithEvent(ctx context.Context, project *domain.P
 }
 
 func (s *ProjectService) publish(ctx context.Context, project *domain.Project, actorID uuid.UUID, eventType string) error {
+	return s.publishWith(ctx, project, actorID, eventType, nil)
+}
+
+// publishWith records a project event whose payload is the project key and name plus extra keys.
+func (s *ProjectService) publishWith(ctx context.Context, project *domain.Project, actorID uuid.UUID, eventType string, extra map[string]any) error {
 	if s.events == nil {
 		return nil
+	}
+	payload := map[string]any{"key": project.Key, "name": project.Name}
+	for k, v := range extra {
+		payload[k] = v
 	}
 	return s.events.PublishProjectEvent(ctx, port.ProjectEvent{
 		OrganizationID: project.OrganizationID,
 		ProjectID:      project.ID,
 		ActorID:        actorID,
 		Type:           eventType,
-		Payload:        map[string]any{"key": project.Key, "name": project.Name},
+		Payload:        payload,
 	})
 }
 

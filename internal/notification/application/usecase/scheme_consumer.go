@@ -53,7 +53,7 @@ func (c *SchemeConsumer) Handle(ctx context.Context, e events.Event) error {
 	case "sprint.completed":
 		name, _ := e.Payload["name"].(string)
 		return c.engine.Deliver(ctx, withNotice(base, domain.EventSprintCompleted, uuid.Nil, name, dedup))
-	case "worklog.logged":
+	case "issue.worklogged":
 		return c.issue(ctx, base, domain.EventWorklogLogged, e, "", dedup)
 	case "comment.updated":
 		return c.issue(ctx, base, domain.EventCommentEdited, e, "", dedup)

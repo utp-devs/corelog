@@ -130,7 +130,7 @@ func (s *ProjectService) Update(ctx context.Context, actorID uuid.UUID, globalRo
 	if err := project.Update(input); err != nil {
 		return nil, err
 	}
-	if err := s.repo.Update(ctx, project); err != nil {
+	if err := s.persistWithEvent(ctx, project, actorID, EventProjectUpdated); err != nil {
 		return nil, err
 	}
 	return project, nil
@@ -191,7 +191,13 @@ func (s *ProjectService) AddMember(ctx context.Context, actorID uuid.UUID, globa
 		Role:      role,
 		CreatedAt: time.Now().UTC(),
 	}
-	if err := s.memberRepo.Add(ctx, member); err != nil {
+	err = s.inTx(ctx, func(ctx context.Context) error {
+		if err := s.memberRepo.Add(ctx, member); err != nil {
+			return err
+		}
+		return s.publishWith(ctx, project, actorID, EventProjectMemberAdded, map[string]any{"user_id": userID.String(), "role": role})
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &member, nil
@@ -213,7 +219,13 @@ func (s *ProjectService) UpdateMemberRole(ctx context.Context, actorID uuid.UUID
 			return nil, err
 		}
 	}
-	if err := s.memberRepo.UpdateRole(ctx, projectID, userID, role); err != nil {
+	err = s.inTx(ctx, func(ctx context.Context) error {
+		if err := s.memberRepo.UpdateRole(ctx, projectID, userID, role); err != nil {
+			return err
+		}
+		return s.publishWith(ctx, project, actorID, EventProjectRoleChanged, map[string]any{"user_id": userID.String(), "role": role})
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &port.Member{ProjectID: projectID, UserID: userID, Role: role}, nil

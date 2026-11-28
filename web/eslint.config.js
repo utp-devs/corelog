@@ -1,17 +1,8 @@
 // @ts-check
-import { readdirSync, statSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import angular from 'angular-eslint';
-
-const root = dirname(fileURLToPath(import.meta.url));
-
-/** Names of the feature entry points (projects/features/<name>). */
-const featureNames = readdirSync(join(root, 'projects/features')).filter(
-  (name) => statSync(join(root, 'projects/features', name)).isDirectory() && name !== 'src',
-);
+import crossFeaturePlugin from './scripts/cross-feature-rule.mjs';
 
 const msgFeatures = (from) =>
   `${from} must not depend on features. Move the shared contract to core.`;
@@ -52,24 +43,15 @@ export const boundaryConfigs = [
       ],
     },
   },
-  ...featureNames.map((name) => ({
-    name: `boundaries/features/${name}`,
-    files: [`projects/features/${name}/**/*.ts`],
+  {
+    name: 'boundaries/features',
+    files: ['projects/features/**/*.ts'],
+    plugins: { 'corelog-boundaries': crossFeaturePlugin },
     rules: {
-      // Warning until the remaining cross-feature imports are moved behind core contracts.
-      'no-restricted-imports': [
-        'warn',
-        {
-          patterns: [
-            {
-              regex: '^@corelog/features(/(?!' + name + '($|/)).*)?$',
-              message: 'A feature must not import another feature. Share through core contracts.',
-            },
-          ],
-        },
-      ],
+      // Covers static, re-exported, dynamic and relative imports (see scripts/cross-feature-rule.mjs).
+      'corelog-boundaries/no-cross-feature': 'error',
     },
-  })),
+  },
   {
     name: 'boundaries/apps',
     files: ['projects/{portal,workspace,admin}/**/*.ts'],

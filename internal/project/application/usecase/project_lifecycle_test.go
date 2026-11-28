@@ -164,8 +164,8 @@ func mustFindKey(t *testing.T, f *fixture, orgID uuid.UUID, key string) uuid.UUI
 
 func TestArchiveRestoreRulesAndEvents(t *testing.T) {
 	f := newFixture(t)
-	events, _ := withLifecycle(f)
 	p := createFromTemplate(t, f, f.owner, f.orgA, "ARC", domain.TemplateKanban)
+	events, _ := withLifecycle(f)
 
 	archived, err := f.svc.Archive(f.ctx, f.owner, "requester", p.ID)
 	if err != nil || !archived.IsArchived() {
@@ -206,8 +206,8 @@ func TestArchiveRequiresProjectManagement(t *testing.T) {
 
 func TestDeleteRequiresTypedConfirmation(t *testing.T) {
 	f := newFixture(t)
-	events, _ := withLifecycle(f)
 	p := createFromTemplate(t, f, f.owner, f.orgA, "DEL", domain.TemplateKanban)
+	events, _ := withLifecycle(f)
 
 	err := f.svc.DeleteProject(f.ctx, f.owner, "requester", p.ID, "DEL")
 	wantCode(t, err, "project.confirmation_mismatch")

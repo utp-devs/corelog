@@ -501,8 +501,11 @@ func TestCommentEditKeepsRevisionsAndNotifiesNewMentionsOnly(t *testing.T) {
 	if _, err := f.svc.UpdateComment(f.ctx, f.actor(f.author), created.ID, "dos "+mentionOf(f.bob, "Bob")); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.events.list) != 1 {
-		t.Fatalf("re-mentioning an existing user must not notify again: %d events", len(f.events.list))
+	if n := len(eventsOfType(f.events.list, EventCommentMentioned)); n != 1 {
+		t.Fatalf("re-mentioning an existing user must not notify again: %d mention events", n)
+	}
+	if n := len(eventsOfType(f.events.list, EventCommentUpdated)); n != 1 {
+		t.Fatalf("body edit must publish one comment.updated: %d", n)
 	}
 	f.clock.at = f.clock.at.Add(time.Minute)
 	updated, err := f.svc.UpdateComment(f.ctx, f.actor(f.author), created.ID, "tres "+mentionOf(f.bob, "Bob")+" "+mentionOf(f.lead, "Lia"))
@@ -512,12 +515,13 @@ func TestCommentEditKeepsRevisionsAndNotifiesNewMentionsOnly(t *testing.T) {
 	if !updated.Comment.Comment.IsEdited() || updated.Comment.Comment.Body != "tres "+mentionOf(f.bob, "Bob")+" "+mentionOf(f.lead, "Lia") {
 		t.Fatalf("edit not applied: %+v", updated.Comment.Comment)
 	}
-	if len(f.events.list) != 2 {
-		t.Fatalf("events = %d, want one more for the new mention", len(f.events.list))
+	mentions := eventsOfType(f.events.list, EventCommentMentioned)
+	if len(mentions) != 2 {
+		t.Fatalf("mention events = %d, want one more for the new mention", len(mentions))
 	}
-	newIDs, _ := f.events.list[1].Payload["user_ids"].([]string)
+	newIDs, _ := mentions[1].Payload["user_ids"].([]string)
 	if len(newIDs) != 1 || newIDs[0] != f.lead.String() {
-		t.Fatalf("new mention event = %v, want only the lead", f.events.list[1].Payload["user_ids"])
+		t.Fatalf("new mention event = %v, want only the lead", mentions[1].Payload["user_ids"])
 	}
 
 	f.clock.at = f.clock.at.Add(time.Minute)
@@ -679,4 +683,15 @@ func TestCommentWriteValidation(t *testing.T) {
 	if _, err := f.svc.CreateComment(f.ctx, f.actor(f.author), port.CommentCreateInput{IssueID: f.issue.ID, Body: many.String()}); apperror.CodeOf(err) != "issue.comment_too_many_mentions" {
 		t.Errorf("too many mentions: %v", err)
 	}
+}
+
+// eventsOfType returns the recorded events with the given type, in publication order.
+func eventsOfType(list []events.Event, typ string) []events.Event {
+	var out []events.Event
+	for _, e := range list {
+		if e.Type == typ {
+			out = append(out, e)
+		}
+	}
+	return out
 }

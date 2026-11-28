@@ -75,9 +75,6 @@ var DefaultRules = map[string]Rule{
 	"auth.login_failed": {EntityType: "user", Summary: func(a string, _ map[string]any) string {
 		return a + " no pudo iniciar sesión"
 	}},
-	"auth.2fa_enabled": {EntityType: "user", Summary: func(a string, _ map[string]any) string {
-		return a + " activó la autenticación en dos pasos"
-	}},
 	"auth.token_created": {EntityType: "api_token", Summary: func(a string, _ map[string]any) string {
 		return a + " creó un token de acceso"
 	}},
