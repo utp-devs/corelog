@@ -26,7 +26,9 @@
     "test:apps": "ng test portal --watch=false && ng test workspace --watch=false && ng test admin --watch=false",
     "test:all": "npm run test:core && npm run test:ui && npm run test:features && npm run test:apps",
     "test": "npm run test:all",
-    "docs:screenshots": "playwright test --config playwright.docs.config.ts"
+    "docs:screenshots": "playwright test --config playwright.docs.config.ts",
+    "e2e:visual": "playwright test --grep @visual",
+    "e2e:functional": "playwright test --grep-invert @visual"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
@@ -60,5 +62,11 @@
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
+  },
+  "overrides": {
+    "vite": "7.3.8",
+    "@angular/build": {
+      "undici": "7.30.2"
+    }
   }
 }

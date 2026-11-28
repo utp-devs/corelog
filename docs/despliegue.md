@@ -42,7 +42,7 @@ Internet ─► nginx (host, TLS wildcard) ─┬─► frontend  127.0.0.1:1808
 
 ## Flujo de despliegue
 
-Workflow: `.github/workflows/deploy.yml`, se ejecuta en cada push a `main` (y manualmente con *workflow_dispatch*).
+Workflow: `.github/workflows/deploy.yml`. En cada push a `main` construye y publica las imágenes, pero **solo despliega en el servidor** si se ejecuta manualmente (*workflow_dispatch*) o si la variable del repositorio `AUTO_DEPLOY` vale `true`. Mientras no esté definida, fusionar a `main` no toca el VPS: así se puede verificar antes la actualización de la base de datos.
 
 1. `build-and-push`: construye ambas imágenes y las publica con el SHA del commit y `latest`.
 2. `deploy` (entorno `production`): abre SSH con la huella del servidor fijada, copia `deploy/docker-compose.prod.yml` y las migraciones a `/opt/corelog`, ejecuta `docker compose pull && up -d` y verifica que la API responda desde el propio servidor.
@@ -73,7 +73,7 @@ La versión anterior era una aplicación de un solo espacio. Las migraciones nue
    ```
    Respalda también el volumen de adjuntos (`corelog_attachments`).
 2. **Completar `/opt/corelog/.env`** con las variables obligatorias nuevas (`JWT_SECRET`, `TWO_FACTOR_ENCRYPTION_KEY`, `APP_ENCRYPTION_KEY`, `APP_PUBLIC_URL`, `CORS_ALLOWED_ORIGINS`). Guarda las dos claves de cifrado en un gestor de secretos.
-3. **Desplegar** (push a `main` o *workflow_dispatch*). Orden de operaciones: volcado previo, `docker compose pull`, `up -d`; el servicio `migrate` aplica las migraciones en orden y la API arranca solo si terminaron bien. Si una migración falla la API no arranca: revisa `docker compose logs migrate`.
+3. **Desplegar** (*workflow_dispatch*, o push a `main` con `AUTO_DEPLOY=true`). Orden de operaciones: volcado previo, `docker compose pull`, `up -d`; el servicio `migrate` aplica las migraciones en orden y la API arranca solo si terminaron bien. Si una migración falla la API no arranca: revisa `docker compose logs migrate`.
 4. **Verificar:** `curl -s http://127.0.0.1:18080/health` devuelve `{"status":"ok"}`; inicia sesión con la cuenta administradora, confirma que existe la organización predeterminada con sus proyectos y que las personas conservan sus roles.
 5. **Revisar el registro de la API** (`docker compose logs api`) en busca de avisos de configuración.
 

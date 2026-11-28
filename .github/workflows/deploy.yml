@@ -60,6 +60,9 @@ jobs:
 
   deploy:
     needs: build-and-push
+    # Images are always built and published, but the server is only touched on a manual run or when the
+    # repository variable AUTO_DEPLOY is "true". Set it once the production database upgrade has been verified.
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     environment: production
     env:
