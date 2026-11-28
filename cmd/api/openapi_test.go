@@ -29,6 +29,7 @@ var publicOperations = map[string]bool{
 	"POST /api/v1/auth/password/reset":  true,
 	"POST /api/v1/auth/email/verify":    true,
 	"GET /health":                       true,
+	"GET /ready":                        true,
 	"GET /api/v1/meta/countries":        true,
 	"GET /api/v1/legal/documents":       true,
 	"GET /api/v1/legal/documents/{}":    true,

@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -28,6 +29,9 @@ type RouterOptions struct {
 	TrustedProxies *appmw.TrustedProxies
 	// Logger receives the request log and the recovered panics (default slog.Default()).
 	Logger *slog.Logger
+	// Ready reports whether the service can take traffic (for example the database answers). When nil, /ready
+	// behaves like /health.
+	Ready func(ctx context.Context) error
 }
 
 // NewRouter builds the router with the default hardening options.
@@ -74,6 +78,22 @@ func NewRouterWith(cfg config.ServerConfig, opts RouterOptions) *chi.Mux {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	// Readiness differs from liveness: it fails while a dependency is down so an orchestrator stops routing here.
+	r.Get("/ready", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if opts.Ready != nil {
+			ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
+			defer cancel()
+			if err := opts.Ready(ctx); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte(`{"status":"unavailable"}`))
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":"ready"}`))
 	})
 
 	return r

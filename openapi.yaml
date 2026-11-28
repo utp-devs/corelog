@@ -8697,6 +8697,39 @@ paths:
                     example: ok
         '405':
           description: Método HTTP no permitido para esta ruta
+  /ready:
+    get:
+      tags: [health]
+      summary: Comprobación de disponibilidad
+      description: Se monta en la raíz del servidor, fuera del prefijo /api/v1. A diferencia de /health, falla con 503 cuando la base de datos no responde, de modo que un orquestador o un balanceador deje de enviar tráfico a esta instancia.
+      operationId: getReady
+      security: []
+      servers:
+        - url: http://localhost:8080
+          description: Raíz del servidor, sin el prefijo /api/v1
+      responses:
+        '200':
+          description: El servicio puede atender tráfico
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        '405':
+          description: Método HTTP no permitido para esta ruta
+        '503':
+          description: Una dependencia, como la base de datos, no responde
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: unavailable
   /notes:
     get:
       tags: [notes]

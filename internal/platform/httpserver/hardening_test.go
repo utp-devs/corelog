@@ -1,6 +1,8 @@
 package httpserver
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -82,5 +84,27 @@ func TestBodyLimitAnswers413(t *testing.T) {
 	r.ServeHTTP(rec, small)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("small body code = %d", rec.Code)
+	}
+}
+
+func TestReadyReflectsTheDependencyState(t *testing.T) {
+	cases := []struct {
+		name  string
+		ready func(context.Context) error
+		want  int
+	}{
+		{name: "without a check it is ready", ready: nil, want: http.StatusOK},
+		{name: "healthy dependency", ready: func(context.Context) error { return nil }, want: http.StatusOK},
+		{name: "failing dependency", ready: func(context.Context) error { return errors.New("db down") }, want: http.StatusServiceUnavailable},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			NewRouterWith(config.ServerConfig{}, RouterOptions{Ready: tc.ready}).
+				ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ready", nil))
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
 	}
 }

@@ -27,7 +27,7 @@ func SecurityHeaders(hsts bool) func(http.Handler) http.Handler {
 			if hsts {
 				h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
 			}
-			if h.Get("Cache-Control") == "" && r.URL.Path != "/health" {
+			if h.Get("Cache-Control") == "" && r.URL.Path != "/health" && r.URL.Path != "/ready" {
 				// Handlers that serve cacheable files (avatars, logos) set their own value before writing,
 				// but this runs first, so default to no-store and let them override.
 				h.Set("Cache-Control", "no-store")

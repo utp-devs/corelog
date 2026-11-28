@@ -371,6 +371,7 @@ GET /api/v1/workflow-templates scoped
 DELETE /api/v1/worklogs/{} pM
 PATCH /api/v1/worklogs/{} pM
 GET /health pub
+GET /ready pub
 `
 
 // authzRoute is one classified route.

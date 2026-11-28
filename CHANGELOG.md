@@ -56,5 +56,4 @@ La versión 1.0 convierte CoreLog, un gestor de incidencias de un solo espacio, 
 - No hay un proveedor real de SMS: el código de verificación del teléfono no sale a ningún dispositivo.
 - Los estados y las membresías todavía se eliminan de forma definitiva (sin borrado lógico ni restauración).
 - La depuración de elementos eliminados (`PURGE_ENABLED`, retención de 30 días) está en desarrollo: déjala en modo de prueba (`PURGE_DRY_RUN=true`) hasta validar su registro.
-- La API solo expone `GET /health`; no hay un endpoint `/ready` separado.
 - Con varias réplicas de la API, las tareas en segundo plano pueden duplicarse; ejecútalas en una sola réplica.

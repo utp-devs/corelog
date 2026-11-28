@@ -75,8 +75,8 @@ func TestSecurityHeadersOnEveryRoute(t *testing.T) {
 	}
 	for _, route := range sortedRoutes(registry) {
 		target := "/api/v1" + resolve(route.Path, f.ids, "").target
-		if route.Path == "/health" {
-			target = "/health"
+		if route.Path == "/health" || route.Path == "/ready" {
+			target = route.Path
 		}
 		check(route.key()+" (anonymous)", do(route.Method, target, ""))
 		check(route.key()+" (lead)", do(route.Method, target, f.tokens[actLead]))
@@ -287,4 +287,6 @@ func TestLogsNeverContainSecrets(t *testing.T) {
 }
 
 // isHealthLabel reports whether a check label belongs to the health probe, which is cacheable by design.
-func isHealthLabel(label string) bool { return strings.HasPrefix(label, "GET /health") }
+func isHealthLabel(label string) bool {
+	return strings.HasPrefix(label, "GET /health") || strings.HasPrefix(label, "GET /ready")
+}

@@ -48,7 +48,7 @@ Workflow: `.github/workflows/deploy.yml`, se ejecuta en cada push a `main` (y ma
 2. `deploy` (entorno `production`): abre SSH con la huella del servidor fijada, copia `deploy/docker-compose.prod.yml` y las migraciones a `/opt/corelog`, ejecuta `docker compose pull && up -d` y verifica que la API responda desde el propio servidor.
 3. Antes de actualizar, el flujo hace un volcado de PostgreSQL en `/opt/corelog/backups/pre-deploy-<fecha>.sql.gz` (se conservan los 5 últimos; se omite en el primer despliegue).
 4. El servicio `migrate` aplica las migraciones pendientes antes de arrancar la API. `migrate up` es idempotente: sin migraciones nuevas no hace nada.
-5. La verificación final llama a `GET /health` de la API desde el propio servidor y exige `200`. La API y la base de datos tienen *healthcheck* en el compose; la imagen del frontend trae el suyo (`/healthz`). La API solo expone `/health` (vivacidad); no existe un endpoint `/ready` separado.
+5. La verificación final llama a `GET /health` de la API desde el propio servidor y exige `200`. La API y la base de datos tienen *healthcheck* en el compose; la imagen del frontend trae el suyo (`/healthz`). La API expone `/health` (vivacidad) y `/ready` (disponibilidad: responde 503 si la base de datos no contesta, para que un balanceador deje de enviarle tráfico).
 
 ### Configuración necesaria en GitHub
 
@@ -131,6 +131,8 @@ docker run --rm -v corelog_corelog_attachments:/data:ro -v "$PWD":/backup alpine
 (El nombre real del volumen lleva el prefijo del proyecto de Compose: confírmalo con `docker volume ls`.)
 
 ## Proxy inverso y notificaciones en tiempo real
+
+La plantilla nginx de la imagen web ya incluye un bloque propio para este flujo (sin búfer, sin compresión y con lectura de una hora). El fragmento siguiente es para un proxy inverso adicional delante de la imagen.
 
 El flujo `GET /api/v1/notifications/stream` es una conexión SSE que queda abierta durante horas. Si un proxy la almacena en búfer o la corta por inactividad, las notificaciones llegan con retraso o la interfaz reconecta sin parar. La API responde con `X-Accel-Buffering: no`, envía un comentario de latido cada 20 s y exime esa ruta del plazo de 30 s de las peticiones normales, pero conviene configurar explícitamente cada nginx por el que pasa. En el nginx del host:
 

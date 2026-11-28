@@ -218,7 +218,9 @@ func buildRouter(cfg *config.Config, db *sqlx.DB, log *slog.Logger) (chi.Router,
 	}
 	currentIntegrations.Store(integrations)
 
-	router := httpserver.NewRouterWith(cfg.Server, routerOptions(cfg, log))
+	routerOpts := routerOptions(cfg, log)
+	routerOpts.Ready = func(ctx context.Context) error { return db.PingContext(ctx) }
+	router := httpserver.NewRouterWith(cfg.Server, routerOpts)
 	router.Route("/api/v1", func(r chi.Router) {
 		// In block mode, callers with pending legal consents are refused outside the consent endpoints.
 		r.Use(legalModule.Handler.Enforce)
