@@ -1,0 +1,13 @@
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/jhonsferg/corelog/contracts/gen/go
+plugins:
+  - remote: buf.build/protocolbuffers/go:v1.36.6
+    out: gen/go
+    opt: paths=source_relative
+  # Other languages are added here when a consumer needs them, for example:
+  # - remote: buf.build/bufbuild/es:v2.2.3
+  #   out: gen/ts

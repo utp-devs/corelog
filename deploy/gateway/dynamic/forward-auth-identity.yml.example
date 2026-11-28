@@ -1,0 +1,25 @@
+# PLACEHOLDER, NOT ACTIVE (the .example extension makes the file provider ignore it).
+# When the identity service exists: copy this file to forward-auth-identity.yml (same folder) and fill in
+# the address. Traefik sends a subrequest to the identity service for each request on a router that uses
+# the middleware; a 2xx answer lets the request through and the listed response headers are copied to the
+# request towards the service. A non-2xx answer (401, 403) is returned to the client as is.
+#
+# Contract for the identity service:
+#   GET /v1/forward-auth   with the original Authorization and Cookie headers
+#   200  + X-Internal-User-Id, X-Internal-Org-Id, X-Internal-Roles (set by the service, trusted downstream)
+#   401/403 otherwise
+# Clients cannot forge those headers: strip-internal-headers removes them on the entrypoint first.
+http:
+  middlewares:
+    forward-auth-identity:
+      forwardAuth:
+        address: "http://identity:8080/v1/forward-auth"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Internal-User-Id
+          - X-Internal-Org-Id
+          - X-Internal-Roles
+        authRequestHeaders:
+          - Authorization
+          - Cookie
+          - X-Request-ID

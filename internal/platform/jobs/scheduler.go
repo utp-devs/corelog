@@ -36,7 +36,10 @@ type JobInfo struct {
 
 // Scheduler runs registered jobs on their schedules.
 type Scheduler struct {
-	db          *sqlx.DB
+	db *sqlx.DB
+	// leaderDB holds the connection of the leader lock. It must reach the database in session mode (see
+	// database.OpenSession); nil means db.
+	leaderDB    *sqlx.DB
 	logger      *slog.Logger
 	clock       clock.Clock
 	leaderRetry time.Duration
@@ -62,6 +65,13 @@ func NewScheduler(db *sqlx.DB, logger *slog.Logger) *Scheduler {
 // WithClock replaces the time source used to compute schedules.
 func (s *Scheduler) WithClock(c clock.Clock) *Scheduler {
 	s.clock = c
+	return s
+}
+
+// WithLeaderDB sets the handle of the leader lock connection. The lock is a session advisory lock, so behind
+// PgBouncer this handle must be the session-mode database. Jobs and their run records keep using the main handle.
+func (s *Scheduler) WithLeaderDB(db *sqlx.DB) *Scheduler {
+	s.leaderDB = db
 	return s
 }
 
@@ -180,7 +190,7 @@ const leaderUnlockQuery = `SELECT pg_advisory_unlock(hashtext('corelog-scheduler
 
 func (s *Scheduler) superviseLeadership(ctx context.Context) {
 	for ctx.Err() == nil {
-		conn, err := s.db.Connx(ctx)
+		conn, err := s.lockDB().Connx(ctx)
 		if err == nil {
 			var locked bool
 			if err = conn.QueryRowContext(ctx, leaderLockQuery).Scan(&locked); err == nil && locked {
@@ -334,4 +344,12 @@ func safeCall(ctx context.Context, fn Func) (err error) {
 		return errors.New("jobs: nil job function")
 	}
 	return fn(ctx)
+}
+
+// lockDB returns the handle of the leader lock connection, the main one unless WithLeaderDB set another.
+func (s *Scheduler) lockDB() *sqlx.DB {
+	if s.leaderDB != nil {
+		return s.leaderDB
+	}
+	return s.db
 }

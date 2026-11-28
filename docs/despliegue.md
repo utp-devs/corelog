@@ -171,6 +171,36 @@ La API escribe registros estructurados (JSON fuera de `development`) con el iden
 2. Reemplazar la línea correspondiente en `authorized_keys` del usuario de despliegue.
 3. Actualizar el secret `VPS_SSH_KEY` y borrar la llave privada local.
 
+## Roles del proceso (ROLE y RUNTIMES)
+
+El mismo binario (y la misma imagen) puede ejecutar todo o solo una parte. Cada tarea de fondo es un *runtime* con nombre. Los runtimes **asíncronos** reaccionan a eventos o tareas y nunca atienden peticiones de negocio (solo exponen la escucha de salud); el runtime `http` es el síncrono. Por defecto `ROLE=all`: un solo proceso ejecuta todos los runtimes, igual que siempre.
+
+- `ROLE=all` (defecto): todos los runtimes. `ROLE=http`: solo `http`. `ROLE=worker`: todos los asíncronos.
+- `RUNTIMES=nombre1,nombre2`: lista exacta de runtimes (tiene prioridad sobre `ROLE`). Un nombre desconocido, una lista vacía o un `ROLE` inválido detienen el arranque con un error claro.
+- El binario `cmd/worker` nunca sirve la API: arranca todos los asíncronos o los de `RUNTIMES`, y rechaza `http`.
+
+| Runtime | Tipo | Qué hace | `all` | `http` | `worker` |
+|---|---|---|---|---|---|
+| `http` | síncrono | API `/api/v1/...`, flujo SSE de notificaciones y su escucha `LISTEN` | sí | sí | no |
+| `notifications-dispatch` | asíncrono | Menciones y esquemas de notificación (bandeja de eventos) | sí | no | sí |
+| `audit` | asíncrono | Consumidor de auditoría | sí | no | sí |
+| `webhooks` | asíncrono | Captura de eventos y motor de entrega de webhooks | sí | no | sí |
+| `automation` | asíncrono | Motor de reglas y reglas programadas | sí | no | sí |
+| `imports` | asíncrono | Ejecución de las importaciones CSV | sí | no | sí |
+| `scheduler` | asíncrono | Planificador con líder único: bandeja de correo, resúmenes, suscripciones, depuraciones y retención | sí | no | sí |
+
+Los procesos sin `http` abren solo una escucha de salud en `WORKER_HTTP_ADDR` (defecto `:8081`) con `/health` y `/ready` (más adelante `/metrics`). El correo saliente, los resúmenes y la retención son tareas del `scheduler`: comparten un único líder, por eso no hay un runtime de correo independiente.
+
+Notas de operación:
+
+- Las notificaciones creadas fuera del proceso `http` llegan igualmente a los navegadores: al guardarlas se emite un `NOTIFY` de PostgreSQL y el proceso `http` lo recibe por su conexión `LISTEN` y lo reenvía a sus flujos abiertos. Todos los procesos deben apuntar a la misma base de datos.
+- Se pueden ejecutar varias instancias del mismo runtime (o un worker junto a un proceso `all`) sin duplicar trabajo: cada consumidor de eventos toma un candado asesor de PostgreSQL, las entregas de webhooks, las importaciones y la bandeja de correo reservan filas con `FOR UPDATE SKIP LOCKED`, el planificador elige un líder y las reglas programadas de automatización se serializan con otro candado.
+- `ATTACHMENTS_DIR` e `IMPORTS_DIR` deben ser el mismo volumen en `http` y en los procesos con `imports`: el CSV se sube en la API y lo lee el runtime de importaciones.
+- El apagado ordenado es igual en todos: se deja de aceptar peticiones, se cancelan los runtimes, se espera hasta `SERVER_SHUTDOWN_TIMEOUT` y la conexión a la base se cierra al final. El `/ready` de un proceso sin `http` responde 503 mientras se apaga.
+- Ejemplo con la misma imagen: contenedor de la API con `ROLE=http`; otro con `ROLE=worker` (o `RUNTIMES=webhooks`, `RUNTIMES=imports`, etc., uno por servicio) y el mismo entorno. Comprobación de salud: `wget -q -O /dev/null http://localhost:8081/ready`.
+- En local: `CORELOG_API_ROLE=http CORELOG_IMPORTS_DIR=/var/lib/corelog/imports docker compose -f docker-compose.local.yaml --profile split up -d` levanta la API sin tareas de fondo y el servicio `worker`. Sin el perfil `split` nada cambia.
+- Producción no cambia hasta que se actualice el compose de despliegue de forma deliberada: sin `ROLE` ni `RUNTIMES` el proceso sigue siendo `all`.
+
 ## Variables de entorno de la API
 
 La API lee su configuración del entorno (y de un archivo `.env` si existe). `.env.example` contiene la lista completa con valores de desarrollo. Las tablas resumen cada variable, su valor por defecto, para qué sirve y qué valor usar en producción.
@@ -189,6 +219,9 @@ La API lee su configuración del entorno (y de un archivo `.env` si existe). `.e
 | `DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`, `DB_CONN_MAX_LIFETIME` | `25`, `25`, `5m` | Pool de conexiones | Ajustar al `max_connections` de PostgreSQL |
 | `CORS_ALLOWED_ORIGINS` | vacío | Orígenes permitidos por CORS, separados por comas. Tiene prioridad sobre `CORS_ALLOWED_ORIGIN` | Solo el dominio del frontend, con `https://` |
 | `CORS_ALLOWED_ORIGIN` | `http://localhost:5173` | Variable anterior (un solo origen); se usa si no hay `CORS_ALLOWED_ORIGINS` | Preferir `CORS_ALLOWED_ORIGINS` |
+| `ROLE` | `all` | Qué ejecuta el proceso: `all`, `http` o `worker` (ver «Roles del proceso») | `all` hasta separar los procesos |
+| `RUNTIMES` | vacío | Lista de runtimes separados por comas; tiene prioridad sobre `ROLE` | vacío |
+| `WORKER_HTTP_ADDR` | `:8081` | Escucha de salud (`/health`, `/ready`) de los procesos sin `http` | `:8081`, sin publicar |
 | `JOBS_ENABLED` | `true` | Activa las tareas en segundo plano (envío de correo, resumen, suscripciones, depuración). Con `false` no corre ninguna | `true` |
 | `ATTACHMENTS_DIR` | `data/attachments` | Carpeta de los archivos adjuntos | Volumen persistente incluido en el respaldo |
 | `IMPORTS_DIR` | `data/imports` | Carpeta de los CSV subidos para importar | Volumen persistente |
@@ -265,3 +298,15 @@ Marca cada punto antes de abrir el servicio a usuarios reales.
 - [ ] **Tareas en segundo plano:** con varias réplicas de la API, confirma en el registro que el correo y el resumen no se envían duplicados; ante la duda, deja `JOBS_ENABLED=true` en una sola.
 - [ ] **Integraciones:** `WEBHOOK_ALLOW_PRIVATE` sin definir; los tokens de API tienen caducidad y el alcance mínimo.
 - [ ] **Observación:** revisa los registros de la API tras el despliegue (avisos como "APP_ENCRYPTION_KEY is not set" indican configuración pendiente) y comprueba que `GET /health` responde.
+
+## Observabilidad y borde opcionales
+
+Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/observability.yml` (Collector de OpenTelemetry, Prometheus, Grafana, Loki y Jaeger, solo en `127.0.0.1`) y `deploy/compose/edge.yml` (Caddy para un entorno de pruebas o una migración futura; no sustituye al nginx con WAF y Anubis de producción). Cómo arrancarlos, variables, alertas y consumo: [observabilidad.md](observabilidad.md).
+
+## Pasarela de API opcional (Traefik)
+
+`deploy/compose/gateway.yml` añade Traefik v3 como pasarela y registro de servicios de un solo nodo: los servicios se registran con etiquetas, el nginx del host sigue siendo el borde público y reenvía a `127.0.0.1:18000`. Tampoco se aplica solo. Arquitectura, etiquetas, subdominios de módulos, acceso por túnel SSH al panel y a Jaeger, despliegue y reversión: [gateway.md](gateway.md). Plantillas de nginx y su procedimiento de cambio: `deploy/vps/nginx/README.md`.
+
+## PgBouncer
+
+Desde la próxima versión las conexiones a PostgreSQL pasan por PgBouncer (modo transacción para el tráfico normal y un alias en modo sesión para los bloqueos y `LISTEN`). Configuración, variables y comprobación en [`docs/pgbouncer.md`](pgbouncer.md); la capa de compose está en `deploy/compose/pgbouncer.yml`.

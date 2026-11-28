@@ -129,14 +129,22 @@ func (r Report) Summary() string {
 
 // Lifecycle removes old data: logically deleted rows, stale bookkeeping rows and orphan attachment files.
 type Lifecycle struct {
-	db    *sqlx.DB
-	clock clock.Clock
-	opts  Options
+	db     *sqlx.DB
+	lockDB *sqlx.DB
+	clock  clock.Clock
+	opts   Options
 }
 
 // NewLifecycle returns the lifecycle jobs.
 func NewLifecycle(db *sqlx.DB, clk clock.Clock, opts Options) *Lifecycle {
 	return &Lifecycle{db: db, clock: clk, opts: opts.withDefaults()}
+}
+
+// WithLockDB sets the handle of the advisory lock connection. The locks are session level, so behind PgBouncer
+// this handle must be the session-mode database (see database.OpenSession). The work keeps the main handle.
+func (l *Lifecycle) WithLockDB(db *sqlx.DB) *Lifecycle {
+	l.lockDB = db
+	return l
 }
 
 // softTable is a table with logical deletion. keep is a condition (alias t is the table) that, when true, means
@@ -381,7 +389,11 @@ func (l *Lifecycle) CheckOrphanFiles(ctx context.Context) (Report, error) {
 // as skipped and fn does not run.
 func (l *Lifecycle) locked(ctx context.Context, key int64, fn func(ctx context.Context, rep *Report) error) (Report, error) {
 	rep := Report{DryRun: l.opts.DryRun}
-	conn, err := l.db.Connx(ctx)
+	lockHandle := l.db
+	if l.lockDB != nil {
+		lockHandle = l.lockDB
+	}
+	conn, err := lockHandle.Connx(ctx)
 	if err != nil {
 		return rep, err
 	}

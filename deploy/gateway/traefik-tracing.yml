@@ -1,0 +1,122 @@
+# TRACING VARIANT of traefik.yml (keep both in sync: only the tracing and metrics.otlp blocks differ).
+# Traefik v3 static configuration (gateway AND service registry for a single node).
+#
+# Traefik reads ONE static source: this file wins over CLI flags and environment variables, which are then
+# ignored. Everything static therefore lives here. For traces and OTLP metrics use traefik-tracing.yml
+# instead (the same file plus a tracing block); select it with GATEWAY_STATIC_CONFIG.
+#
+# The public TLS edge is the nginx of the host (WAF, Anubis, rate limits). Traefik only listens on plain HTTP
+# inside Docker, published on 127.0.0.1 of the host. It never listens on 80 or 443.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+  # Drops request headers whose name only aliases another one (X_Internal_User, X.Internal.User): backends that
+  # map header names to variables read them as X-Internal-User, so they would bypass strip-internal-headers.
+  aliasHeadersStrategy: delete
+
+log:
+  level: INFO
+  format: json
+
+# JSON access log on stdout (collected by the OpenTelemetry Collector with the other container logs).
+# nginx already logs every request, so only the interesting ones are written here: errors, retried and slow.
+# Credentials are never logged: Authorization, Cookie and Set-Cookie are redacted.
+accessLog:
+  format: json
+  bufferingSize: 100
+  filters:
+    statusCodes: ["400-599"]
+    retryAttempts: true
+    minDuration: 2s
+  fields:
+    defaultMode: keep
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+        Authorization: redact
+        Cookie: redact
+        Set-Cookie: redact
+
+entryPoints:
+  # Traffic from the host nginx (published only as 127.0.0.1:18000).
+  web:
+    address: ":8000"
+    # Trusted hops: the host nginx reaches the container through the Docker bridge gateway (172.16.0.0/12)
+    # and always writes a single client address in X-Forwarded-For. Anything else cannot spoof it.
+    forwardedHeaders:
+      trustedIPs: ["127.0.0.1/32", "172.16.0.0/12"]
+    transport:
+      respondingTimeouts:
+        # Time to read the whole request (uploads of up to 25 MB on a slow link).
+        readTimeout: 120s
+        # 0 = no write timeout: an event stream (SSE) lives for hours and must never be cut by the gateway.
+        writeTimeout: 0s
+        # Idle keep-alive connections between nginx and Traefik.
+        idleTimeout: 180s
+      lifeCycle:
+        graceTimeOut: 20s
+        requestAcceptGraceTimeout: 3s
+    # Applied to every router of this entrypoint, before the router middlewares (not removable by a label).
+    http:
+      middlewares:
+        - strip-internal-headers@file
+
+  # Dashboard, API, /metrics and /ping. Published only as 127.0.0.1:18099 (SSH tunnel). Not routable.
+  traefik:
+    address: ":8099"
+
+api:
+  dashboard: true
+  insecure: true      # serves the dashboard and the API on the "traefik" entrypoint only
+
+ping:
+  entryPoint: traefik
+
+metrics:
+  prometheus:
+    entryPoint: traefik
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+  otlp:
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+    pushInterval: 30s
+    http:
+      endpoint: "http://otel-collector:4318/v1/metrics"
+
+providers:
+  # Service registry: containers register themselves with labels. The Docker API is reached through a
+  # read-only socket proxy (see deploy/compose/gateway.yml); the socket is never mounted into Traefik.
+  docker:
+    endpoint: "tcp://docker-socket-proxy:2375"
+    exposedByDefault: false
+    # Only containers that opt in with BOTH traefik.enable=true and corelog.gateway=true are routed.
+    constraints: "Label(`corelog.gateway`, `true`)"
+    # Name of the Docker network shared with the services (set by compose through the same variable).
+    network: "corelog_gateway"
+    watch: true
+  # Reusable middlewares and transports (no routers here: those come from labels).
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+# Default transport towards the services. The stream transport (dynamic/transports.yml) removes the
+# response header timeout for event streams.
+serversTransport:
+  maxIdleConnsPerHost: 50
+  forwardingTimeouts:
+    dialTimeout: 5s
+    responseHeaderTimeout: 60s
+    idleConnTimeout: 90s
+
+# ---- Added by the tracing variant: OTLP/HTTP to the OpenTelemetry Collector (traces and metrics) ----
+# The Collector is reached on the project network (otel-collector:4318), never through the internet.
+tracing:
+  serviceName: traefik
+  sampleRate: 0.1          # 10 % of the requests; raise to 1.0 temporarily to debug
+  otlp:
+    http:
+      endpoint: "http://otel-collector:4318/v1/traces"

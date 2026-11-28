@@ -1,0 +1,45 @@
+# PgBouncer overlay (transaction pooling for requests, session pooling for session-bound work).
+# Use it on top of the base file, for example:
+#   docker compose -f docker-compose.local.yaml -f deploy/compose/pgbouncer.yml up -d
+#   docker compose -f deploy/docker-compose.prod.yml -f deploy/compose/pgbouncer.yml up -d
+# Variables written as ${VAR:?message} are mandatory; ${VAR:-default} are optional. Reference: docs/pgbouncer.md.
+# The migrate service keeps connecting to db directly. Rolling back: drop this file from the command.
+services:
+  pgbouncer:
+    # PgBouncer 1.25.1 (Alpine image). Pin the digest in production when it is published.
+    image: pgbouncer/pgbouncer:1.25.1
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_USER: ${DB_USER:?define DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
+    entrypoint: ["/bin/sh", "/usr/local/bin/pgbouncer-entrypoint.sh"]
+    volumes:
+      - ./deploy/pgbouncer/entrypoint.sh:/usr/local/bin/pgbouncer-entrypoint.sh:ro
+      - ./deploy/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini.tmpl:ro
+    # Listens on the compose network only: no ports are published.
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 6432 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  api:
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+    environment:
+      # Requests: transaction pool (database corelog).
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_POOLER: pgbouncer
+      DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-10}
+      DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-10}
+      # Advisory locks and LISTEN: session pool (database corelog_session).
+      DB_SESSION_HOST: pgbouncer
+      DB_SESSION_PORT: 6432
+      DB_SESSION_NAME: corelog_session

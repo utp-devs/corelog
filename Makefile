@@ -24,10 +24,10 @@ test-coverage:
 
 # Authorization route walk and the 20,000 issue performance dataset (both need CORELOG_TEST_DATABASE_URL).
 authz-audit:
-	go test ./cmd/api -run "TestAuthz|TestPlatformAdministrator" -count=1 -v
+	go test ./cmd/internal/app -run "TestAuthz|TestPlatformAdministrator" -count=1 -v
 
 perf-check:
-	go test ./cmd/api -run TestPerformanceHotEndpoints -count=1 -v
+	go test ./cmd/internal/app -run TestPerformanceHotEndpoints -count=1 -v
 
 seed:
 	go run ./cmd/seed
@@ -110,3 +110,23 @@ ui-build: web-build
 ui-lint: web-format
 
 ui-test: web-test
+
+# Shared contracts (protobuf schemas and generated code under contracts/). The tool version is pinned.
+BUF ?= go run github.com/bufbuild/buf/cmd/buf@v1.50.0
+CONTRACTS_AGAINST ?= .git\#branch=main,subdir=contracts
+
+.PHONY: contracts-lint contracts-breaking contracts-generate contracts-check
+
+contracts-lint:
+	cd contracts && $(BUF) lint
+
+# Compares the schemas with the main branch. It fails when main has no contracts directory yet.
+contracts-breaking:
+	$(BUF) breaking contracts --against '$(CONTRACTS_AGAINST)'
+
+contracts-generate:
+	cd contracts && $(BUF) generate
+
+# Regenerates the code and fails when the committed files differ.
+contracts-check: contracts-generate
+	@test -z "$$(git status --porcelain -- contracts/gen)" || { echo "contracts/gen is out of date: run make contracts-generate and commit"; git status --short -- contracts/gen; exit 1; }

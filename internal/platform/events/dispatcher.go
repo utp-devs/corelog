@@ -47,7 +47,8 @@ type failureState struct {
 }
 
 // NewDispatcher validates the consumers and returns a dispatcher. Consumer
-// names must be non-empty and unique.
+// names must be non-empty and unique. The lock and the cursor need one PostgreSQL session: behind PgBouncer pass
+// the session-mode handle (see database.OpenSession).
 func NewDispatcher(db *sqlx.DB, consumers []Consumer, opts Options) (*Dispatcher, error) {
 	seen := make(map[string]struct{}, len(consumers))
 	for _, c := range consumers {

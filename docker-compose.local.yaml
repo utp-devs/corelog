@@ -41,7 +41,7 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-    environment:
+    environment: &api-env
       APP_ENV: development
       SERVER_PORT: 8080
       CORS_ALLOWED_ORIGIN: http://localhost:${CORELOG_LOCAL_UI_PORT:-5173}
@@ -57,12 +57,50 @@ services:
       # Never set it in deploy/ compose files.
       RATE_LIMIT_DISABLED: "true"
       ATTACHMENTS_DIR: /var/lib/corelog/attachments
+      # What the process runs: all (default, one process), http (API only) or worker (see the split profile below).
+      ROLE: ${CORELOG_API_ROLE:-all}
+      # Where uploaded import files are kept. With the split profile the api and the worker must share it.
+      IMPORTS_DIR: ${CORELOG_IMPORTS_DIR:-data/imports}
     ports:
       - "${CORELOG_LOCAL_API_PORT:-8080}:8080"
     volumes:
       - corelog_local_attachments:/var/lib/corelog/attachments
+      - corelog_local_imports:/var/lib/corelog/imports
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # Optional background worker: dispatchers, scheduled jobs, webhook deliveries, automation and imports without
+  # serving the API. Run the split stack with:
+  #   CORELOG_API_ROLE=http CORELOG_IMPORTS_DIR=/var/lib/corelog/imports docker compose --profile split up -d
+  # (add -f docker-compose.local.yaml -f docker-compose.dev.yaml as usual). Without the profile this service is not
+  # created and the api keeps running everything (ROLE=all). Do not start the worker while the api runs ROLE=all
+  # unless you want two instances: they are safe together (leader election and row locks) but pointless locally.
+  worker:
+    profiles: ["split"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *api-env
+      ROLE: worker
+      # Alternatively one service per runtime, for example RUNTIMES: webhooks (it takes priority over ROLE).
+      WORKER_HTTP_ADDR: ":8081"
+      IMPORTS_DIR: /var/lib/corelog/imports
+    volumes:
+      - corelog_local_attachments:/var/lib/corelog/attachments
+      - corelog_local_imports:/var/lib/corelog/imports
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/ready || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -91,3 +129,4 @@ services:
 volumes:
   corelog_local_db_data:
   corelog_local_attachments:
+  corelog_local_imports:

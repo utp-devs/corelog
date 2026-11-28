@@ -1,0 +1,198 @@
+# OPTIONAL observability overlay. It is never applied automatically: add it with -f when you want it.
+#
+#   From the repository root (the project directory must be the root so relative paths resolve):
+#     export GRAFANA_ADMIN_PASSWORD='...'                       # required, no default
+#     docker compose --project-directory . \
+#       -f deploy/docker-compose.prod.yml -f deploy/compose/observability.yml up -d
+#   Local stack:  -f docker-compose.local.yaml -f deploy/compose/observability.yml
+#   Standalone (what the isolated test uses):  -f deploy/compose/observability.yml
+#
+# Stack (single 8 GB VPS friendly, see docs/observabilidad.md for measured numbers):
+#   otel-collector  OTLP/HTTP in (4318) -> traces to Jaeger, metrics to a Prometheus exporter, container logs to Loki
+#   prometheus      scrapes the collector and the blackbox probes, 15 days of retention
+#   blackbox        probes /ready of the API, /healthz of the UI and the health endpoints of this stack
+#   loki            logs, 7 days
+#   jaeger          traces (Jaeger v2, Badger storage), 7 days; UI on 127.0.0.1:16686 only (SSH tunnel)
+#   grafana         dashboards, reachable only on 127.0.0.1 (use an SSH tunnel)
+#
+# Design choices:
+#   * Logs: the Collector filelog receiver reads the Docker json logs (read-only mount) instead of running
+#     Promtail. It reuses a process that already runs (no extra ~60 MB container), needs no Docker socket
+#     (a socket mount would be root-equivalent) and Promtail is end-of-life. The cost: logs carry the
+#     container id instead of the container name (see docs/observabilidad.md for the lookup).
+#   * Traces: Jaeger v2 with Badger (embedded key-value store) on a named volume, 7 days of TTL. Elasticsearch
+#     would need over 1 GB of memory, too heavy for the 8 GB VPS; in-memory storage would lose traces on restart.
+#     The OTLP ports of Jaeger are internal only and its UI is published on 127.0.0.1 only.
+#   * No Alertmanager: one VPS and one operator. Alert rules are evaluated by Prometheus and visible in
+#     Prometheus and Grafana; add Alertmanager when notification routing is needed.
+#   * Every published port is bound to 127.0.0.1. Nothing here is reachable from the internet.
+#
+# The services join the project "default" network (so they can reach api and ui of the combined compose
+# file) and the dedicated "observability" network (the only network the data stores are attached to).
+x-obs-logging: &obs-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    restart: unless-stopped
+    # Root is needed only to read /var/lib/docker/containers (mode 0710 root). The rest of the hardening
+    # stays on: read-only root filesystem, no capabilities, no new privileges.
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/otel-collector.yml:/etc/otelcol/config.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - otel_data:/var/lib/otelcol
+    ports:
+      # OTLP/HTTP for processes running on the host (for example a local API started with go run).
+      - "127.0.0.1:${OTLP_HTTP_PORT:-4318}:4318"
+    networks: [default, observability]
+    # The image is built from scratch (no shell, no wget), so it cannot define a container healthcheck.
+    # Liveness is probed from outside: Prometheus blackbox probe "otel-collector" on port 13133.
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 256M}
+    logging: *obs-logging
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=3GB
+      - --web.listen-address=:9090
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    networks: [observability]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/-/ready || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 384M}
+    logging: *obs-logging
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.29.1
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    # default: to reach api and ui of the combined compose file; observability: to be scraped by Prometheus.
+    networks: [default, observability]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9115/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 64M}
+    logging: *obs-logging
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    networks: [observability]
+    # The Loki image has no shell or wget, so no container healthcheck: Prometheus probes
+    # http://loki:3100/ready (probe "loki").
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 384M}
+    logging: *obs-logging
+
+  jaeger:
+    # Pinned to 2.20.0, the last release that still serves the v1 query API (/api/services) which the Grafana
+    # Jaeger datasource uses; from 2.21.0 on only /api/v3 exists. Raise it when Grafana supports the v3 API.
+    image: jaegertracing/jaeger:2.20.0
+    restart: unless-stopped
+    # Root only to write the named volume (the image user cannot create /badger on a fresh volume). The rest
+    # of the hardening stays on: read-only root filesystem, no capabilities, no new privileges.
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["--config=/etc/jaeger/config.yaml"]
+    environment:
+      # Soft heap limit below the container limit so the Go GC works harder before the kernel kills it.
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/jaeger.yml:/etc/jaeger/config.yaml:ro
+      - jaeger_data:/badger
+    ports:
+      # The UI and the query API. Never public: no nginx vhost exists for it, use an SSH tunnel.
+      - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
+    networks: [observability]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:13133/status || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 256M}
+    logging: *obs-logging
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?define GRAFANA_ADMIN_PASSWORD (Grafana admin password)}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000/}
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/observability/grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    networks: [observability]
+    depends_on:
+      prometheus: {condition: service_healthy}
+      loki: {condition: service_started}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 384M}
+    logging: *obs-logging
+
+networks:
+  observability:
+    driver: bridge
+
+volumes:
+  otel_data:
+  prometheus_data:
+  loki_data:
+  jaeger_data:
+  grafana_data:

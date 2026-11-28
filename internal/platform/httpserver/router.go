@@ -32,6 +32,12 @@ type RouterOptions struct {
 	// Ready reports whether the service can take traffic (for example the database answers). When nil, /ready
 	// behaves like /health.
 	Ready func(ctx context.Context) error
+	// ReadyChecks are extra dependency checks run after Ready. Every check must pass for /ready to answer 200; the
+	// failing ones are logged (index and error, never in the response). Make each error name its dependency.
+	ReadyChecks []func(ctx context.Context) error
+	// Telemetry adds the tracing and metrics middleware. Set it from the telemetry switch; when false the router
+	// carries no telemetry overhead.
+	Telemetry bool
 }
 
 // NewRouter builds the router with the default hardening options.
@@ -53,12 +59,19 @@ func NewRouterWith(cfg config.ServerConfig, opts RouterOptions) *chi.Mux {
 	if opts.MaxJSONBodyBytes <= 0 {
 		opts.MaxJSONBodyBytes = 1 << 20
 	}
+	readyLog := opts.Logger
+	if readyLog == nil {
+		readyLog = slog.Default()
+	}
 	r := chi.NewRouter()
 
 	r.Use(middleware.RequestID)
 	r.Use(appmw.EchoRequestID)
 	r.Use(appmw.SecurityHeaders(opts.HSTS))
 	r.Use(appmw.RequestMeta(opts.TrustedProxies))
+	if opts.Telemetry {
+		r.Use(appmw.Telemetry(appmw.TelemetryOptions{}))
+	}
 	r.Use(appmw.RequestLogger(opts.Logger))
 	r.Use(appmw.Recoverer(opts.Logger))
 	r.Use(timeoutExceptStreams(30 * time.Second))
@@ -83,14 +96,28 @@ func NewRouterWith(cfg config.ServerConfig, opts RouterOptions) *chi.Mux {
 	// Readiness differs from liveness: it fails while a dependency is down so an orchestrator stops routing here.
 	r.Get("/ready", func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
+		defer cancel()
+		failed := false
 		if opts.Ready != nil {
-			ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
-			defer cancel()
 			if err := opts.Ready(ctx); err != nil {
-				w.WriteHeader(http.StatusServiceUnavailable)
-				_, _ = w.Write([]byte(`{"status":"unavailable"}`))
-				return
+				readyLog.WarnContext(req.Context(), "readiness check failed", "check", "ready", "error", err.Error())
+				failed = true
 			}
+		}
+		for i, check := range opts.ReadyChecks {
+			if check == nil {
+				continue
+			}
+			if err := check(ctx); err != nil {
+				readyLog.WarnContext(req.Context(), "readiness check failed", "check", i, "error", err.Error())
+				failed = true
+			}
+		}
+		if failed {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"status":"unavailable"}`))
+			return
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ready"}`))

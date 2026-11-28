@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package corelog.events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// SessionRevokeReason tells why a session stopped being valid.
+enum SessionRevokeReason {
+  SESSION_REVOKE_REASON_UNSPECIFIED = 0;
+  // The owner signed out of that session.
+  SESSION_REVOKE_REASON_LOGOUT = 1;
+  // The owner revoked it from the security settings.
+  SESSION_REVOKE_REASON_USER_REVOKED = 2;
+  // The owner revoked every other session at once.
+  SESSION_REVOKE_REASON_OTHERS_REVOKED = 3;
+  // The password changed or was reset.
+  SESSION_REVOKE_REASON_PASSWORD_CHANGED = 4;
+  // The account was deactivated.
+  SESSION_REVOKE_REASON_ACCOUNT_DEACTIVATED = 5;
+  // An administrator revoked it.
+  SESSION_REVOKE_REASON_ADMIN = 6;
+}
+
+// SessionRevoked is published when a session stops being valid. Realtime
+// services use it to close the connections opened with that session.
+message SessionRevoked {
+  // User that owned the session (UUID).
+  string user_id = 1;
+  // Revoked session (UUID).
+  string session_id = 2;
+  SessionRevokeReason reason = 3;
+  // Moment of the revocation, in UTC.
+  google.protobuf.Timestamp occurred_at = 4;
+}

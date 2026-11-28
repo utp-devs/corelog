@@ -20,4 +20,6 @@ COPY --from=build /out/api ./api
 COPY migrations ./migrations
 
 EXPOSE 8080
+# The same image runs every role: ROLE=all (default), ROLE=http or ROLE=worker (or RUNTIMES=a,b). A process without http serves only /health and
+# /ready on WORKER_HTTP_ADDR (default :8081), so its healthcheck is: wget -q -O /dev/null http://localhost:8081/ready
 ENTRYPOINT ["./api"]

@@ -439,6 +439,7 @@ export class IssueDetailPage {
     // Available transitions: reloaded when the issue changes or moves to another status.
     effect(() => {
       const id = this.loadedId();
+      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- read on purpose so the effect tracks the workflow status
       this.detail()?.workflowStatus?.id;
       const allowed = this.canTransition();
       if (id && allowed) untracked(() => this.loadTransitions(id));

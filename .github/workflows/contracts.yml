@@ -1,0 +1,67 @@
+name: Contracts
+
+on:
+  pull_request:
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contracts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - ".github/workflows/contracts.yml"
+
+permissions:
+  contents: read
+
+env:
+  BUF: go run github.com/bufbuild/buf/cmd/buf@v1.50.0
+
+jobs:
+  contracts:
+    name: contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Lint schemas
+        working-directory: contracts
+        run: ${{ env.BUF }} lint
+
+      - name: Check breaking changes against main
+        run: |
+          if git cat-file -e origin/main:contracts/buf.yaml 2>/dev/null; then
+            ${{ env.BUF }} breaking contracts --against '.git#branch=origin/main,subdir=contracts'
+          else
+            echo "origin/main has no contracts directory yet: skipping the breaking check (first run)"
+          fi
+
+      - name: Check generated code is up to date
+        working-directory: contracts
+        run: ${{ env.BUF }} generate
+
+      - name: Fail on generated code drift
+        run: |
+          if [ -n "$(git status --porcelain -- contracts/gen)" ]; then
+            echo "contracts/gen is out of date: run 'make contracts-generate' and commit the result"
+            git status --short -- contracts/gen
+            git diff -- contracts/gen
+            exit 1
+          fi
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test
+        run: go test ./contracts/...

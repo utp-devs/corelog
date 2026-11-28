@@ -1,0 +1,228 @@
+# OPTIONAL gateway overlay: Traefik v3 as API gateway AND service registry for this single node.
+# It is never applied automatically: add it with -f when you want it.
+#
+#   From /opt/corelog on the VPS (or the repository root):
+#     docker compose --project-directory . \
+#       -f deploy/docker-compose.prod.yml -f deploy/compose/gateway.yml up -d
+#   With traces and metrics to the Collector (observability overlay present):
+#     export GATEWAY_STATIC_CONFIG=traefik-tracing.yml
+#     docker compose --project-directory . \
+#       -f deploy/docker-compose.prod.yml -f deploy/compose/observability.yml -f deploy/compose/gateway.yml up -d
+#   Sample module on https://sample.corelog.utpdevs.dev (template for a new service):
+#     docker compose ... --profile sample up -d
+#
+# How it fits (details and diagram: docs/gateway.md):
+#   internet -> host nginx (TLS, ModSecurity, Anubis, rate limits) -> 127.0.0.1:18000 -> Traefik -> services
+#   * Traefik listens only on 127.0.0.1 of the host (18000 traffic, 18099 dashboard and /metrics). It never
+#     listens on 80 or 443: the host nginx stays the public edge.
+#   * Services register themselves with labels (traefik.enable=true and corelog.gateway=true). Nothing else
+#     is routed (exposedByDefault is off).
+#   * Traefik never touches the Docker socket: a read-only socket proxy answers the few GET calls the Docker
+#     provider needs, on an internal network that nothing else joins.
+#   * The api and ui published ports of the base file (127.0.0.1:18080 and :18081) stay in place, so the host
+#     nginx can be switched back to the direct upstreams at any time (rollback).
+#
+# Variables (all optional): GATEWAY_PORT, GATEWAY_DASHBOARD_PORT, GATEWAY_STATIC_CONFIG, GATEWAY_API_HOST,
+# GATEWAY_WEB_HOST, GATEWAY_SAMPLE_HOST, DOCKER_GID (group id of the docker group on the host: getent group docker).
+x-gw-logging: &gw-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  docker-socket-proxy:
+    # Allow-list proxy for the Docker API (the same idea as Tecnativa docker-socket-proxy with CONTAINERS=1 and
+    # POST=0, but with exact paths): only GET of version, ping, events, the container list and container inspect.
+    # Everything else (create, exec, start, volumes, images, ...) answers 403.
+    image: wollomatic/socket-proxy:1.14.0
+    restart: unless-stopped
+    user: "65534:${DOCKER_GID:-999}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - -listenip=0.0.0.0
+      - -proxyport=2375
+      - -allowfrom=traefik
+      - -allowhealthcheck
+      - -watchdoginterval=30
+      - -loglevel=INFO
+      - -logjson
+      - '-allowGET=(/v[0-9.]+)?/(_ping|version|info|events|containers/json|containers/[a-zA-Z0-9]+/json|networks)'
+      - -allowHEAD=(/v[0-9.]+)?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [gateway_socket]
+    healthcheck:
+      test: ["CMD", "/healthcheck"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits: {cpus: "0.25", memory: 32M}
+    logging: *gw-logging
+
+  traefik:
+    image: traefik:v3.8.0
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # The OpenTelemetry resource detector fails without a user name when the image runs as a numeric user.
+      USER: traefik
+    volumes:
+      # Static configuration: traefik.yml, or traefik-tracing.yml to send traces and metrics to the Collector.
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/gateway/${GATEWAY_STATIC_CONFIG:-traefik.yml}:/etc/traefik/traefik.yml:ro
+      # Middlewares and transports, reloaded when a file changes (a directory mount is required for the watch).
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/gateway/dynamic:/etc/traefik/dynamic:ro
+    ports:
+      # Both bound to the loopback of the host: the host nginx reaches 18000, the operator reaches 18099
+      # (dashboard, /metrics, /ping) only through an SSH tunnel. No public vhost exists for 18099.
+      - "127.0.0.1:${GATEWAY_PORT:-18000}:8000"
+      - "127.0.0.1:${GATEWAY_DASHBOARD_PORT:-18099}:8099"
+    networks: [default, gateway, gateway_socket]
+    depends_on:
+      docker-socket-proxy: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 128M}
+    logging: *gw-logging
+
+  # ---- Current services: only labels and the shared network are added; the base file defines the rest ----
+  #
+  # Priority convention (bigger wins; an explicit number so the order never depends on rule length):
+  #   10        web catch-all
+  #   100 / 110 the monolith: writes / reads (GET, HEAD) under /api
+  #   200       login and account routes of the monolith (stricter limit)
+  #   1000+len  a service extracted from the monolith: 1000 plus the length of its path prefix, so the
+  #             longest prefix wins and one prefix at a time can leave the monolith (strangler pattern)
+  #   5000      event streams
+  api:
+    networks: [default, gateway]
+    labels:
+      traefik.enable: "true"
+      corelog.gateway: "true"
+      traefik.docker.network: "corelog_gateway"
+
+      # Service for everything but streams: 60 s to answer, health checked on /ready (503 instead of 502
+      # while the database is down).
+      traefik.http.services.api.loadbalancer.server.port: "8080"
+      traefik.http.services.api.loadbalancer.healthcheck.path: "/ready"
+      traefik.http.services.api.loadbalancer.healthcheck.interval: "15s"
+      traefik.http.services.api.loadbalancer.healthcheck.timeout: "3s"
+
+      # Service for the event stream: same container, other transport (no header timeout) and no buffering.
+      traefik.http.services.api-stream.loadbalancer.server.port: "8080"
+      traefik.http.services.api-stream.loadbalancer.serverstransport: "stream@file"
+      traefik.http.services.api-stream.loadbalancer.responseforwarding.flushinterval: "-1ms"
+
+      # SSE: GET /api/v1/notifications/stream (heartbeat every 20 s). No compress, no retry, no body-limit, no
+      # inflight-limit, no circuit-breaker, no response buffering; the entrypoint has no write timeout.
+      traefik.http.routers.api-stream.rule: "(Host(`${GATEWAY_API_HOST:-api.corelog.utpdevs.dev}`) || Host(`${GATEWAY_WEB_HOST:-corelog.utpdevs.dev}`)) && (Path(`/api/v1/notifications/stream`))"
+      traefik.http.routers.api-stream.priority: "5000"
+      traefik.http.routers.api-stream.entrypoints: "web"
+      traefik.http.routers.api-stream.service: "api-stream"
+
+      # Login and account routes: stricter rate limit.
+      traefik.http.routers.api-auth.rule: "(Host(`${GATEWAY_API_HOST:-api.corelog.utpdevs.dev}`) && PathPrefix(`/api/v1/auth`)) || (Host(`${GATEWAY_WEB_HOST:-corelog.utpdevs.dev}`) && PathPrefix(`/api/v1/auth`))"
+      traefik.http.routers.api-auth.priority: "200"
+      traefik.http.routers.api-auth.entrypoints: "web"
+      traefik.http.routers.api-auth.middlewares: "rate-limit-auth@file,circuit-breaker@file,body-limit@file"
+      traefik.http.routers.api-auth.service: "api"
+
+      # Reads: retried when the connection fails (safe only for GET and HEAD).
+      traefik.http.routers.api-read.rule: "((Host(`${GATEWAY_API_HOST:-api.corelog.utpdevs.dev}`) && PathPrefix(`/api/v1`)) || (Host(`${GATEWAY_WEB_HOST:-corelog.utpdevs.dev}`) && PathPrefix(`/api`))) && (Method(`GET`) || Method(`HEAD`))"
+      traefik.http.routers.api-read.priority: "110"
+      traefik.http.routers.api-read.entrypoints: "web"
+      traefik.http.routers.api-read.middlewares: "rate-limit-api@file,inflight-limit@file,circuit-breaker@file,retry@file"
+      traefik.http.routers.api-read.service: "api"
+
+      # Everything else under /api: never replayed, body capped. The API sets its own CORS and security
+      # headers, so neither cors-corelog nor secure-headers is attached.
+      traefik.http.routers.api-write.rule: "(Host(`${GATEWAY_API_HOST:-api.corelog.utpdevs.dev}`) && PathPrefix(`/api/v1`)) || (Host(`${GATEWAY_WEB_HOST:-corelog.utpdevs.dev}`) && PathPrefix(`/api`))"
+      traefik.http.routers.api-write.priority: "100"
+      traefik.http.routers.api-write.entrypoints: "web"
+      traefik.http.routers.api-write.middlewares: "rate-limit-api@file,inflight-limit@file,circuit-breaker@file,body-limit@file"
+      traefik.http.routers.api-write.service: "api"
+
+      # Probes and docs on the API host (/health, /ready, /openapi...): same service, light limits.
+      traefik.http.routers.api-root.rule: "Host(`${GATEWAY_API_HOST:-api.corelog.utpdevs.dev}`)"
+      traefik.http.routers.api-root.priority: "20"
+      traefik.http.routers.api-root.entrypoints: "web"
+      traefik.http.routers.api-root.middlewares: "rate-limit-api@file,circuit-breaker@file"
+      traefik.http.routers.api-root.service: "api"
+
+  ui:
+    networks: [default, gateway]
+    labels:
+      traefik.enable: "true"
+      corelog.gateway: "true"
+      traefik.docker.network: "corelog_gateway"
+      traefik.http.services.ui.loadbalancer.server.port: "8080"
+      traefik.http.services.ui.loadbalancer.healthcheck.path: "/healthz"
+      traefik.http.services.ui.loadbalancer.healthcheck.interval: "15s"
+      traefik.http.services.ui.loadbalancer.healthcheck.timeout: "3s"
+      # Catch-all of the web host: lowest priority, so any more specific router (the API under /api, a future
+      # microfrontend mounted on a path) wins. The web image already sends compression and security headers.
+      traefik.http.routers.ui.rule: "Host(`${GATEWAY_WEB_HOST:-corelog.utpdevs.dev}`)"
+      traefik.http.routers.ui.priority: "10"
+      traefik.http.routers.ui.entrypoints: "web"
+      traefik.http.routers.ui.middlewares: "circuit-breaker@file"
+      traefik.http.routers.ui.service: "ui"
+
+  # ---- Template for a new module: copy this block, change the names and the host ----
+  # Compose profile "sample": it only starts with --profile sample. It answers on
+  # https://sample.corelog.utpdevs.dev (wildcard DNS and wildcard certificate already exist: no DNS or
+  # certificate work) and shows every label a new service needs.
+  sample:
+    image: traefik/whoami:v1.12.0
+    profiles: [sample]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["--port=8080"]
+    networks: [gateway]
+    labels:
+      traefik.enable: "true"
+      corelog.gateway: "true"
+      traefik.docker.network: "corelog_gateway"
+      traefik.http.services.sample.loadbalancer.server.port: "8080"
+      traefik.http.services.sample.loadbalancer.healthcheck.path: "/health"
+      traefik.http.services.sample.loadbalancer.healthcheck.interval: "15s"
+      traefik.http.routers.sample.rule: "Host(`${GATEWAY_SAMPLE_HOST:-sample.corelog.utpdevs.dev}`)"
+      traefik.http.routers.sample.entrypoints: "web"
+      traefik.http.routers.sample.middlewares: "rate-limit-api@file,inflight-limit@file,circuit-breaker@file,cors-corelog@file,secure-headers@file,compress@file"
+      traefik.http.routers.sample.service: "sample"
+      # The same module can also serve a path of the API host. Longest prefix wins (1000 + prefix length), so
+      # moving /api/v1/sample out of the monolith needs only this router:
+      traefik.http.routers.sample-api.rule: "Host(`${GATEWAY_API_HOST:-api.corelog.utpdevs.dev}`) && PathPrefix(`/api/v1/sample`)"
+      traefik.http.routers.sample-api.priority: "1015"
+      traefik.http.routers.sample-api.entrypoints: "web"
+      traefik.http.routers.sample-api.middlewares: "rate-limit-api@file,circuit-breaker@file,cors-corelog@file"
+      traefik.http.routers.sample-api.service: "sample"
+    deploy:
+      resources:
+        limits: {cpus: "0.10", memory: 16M}
+    logging: *gw-logging
+
+networks:
+  # Joined by Traefik and every routed service. A fixed name (not prefixed by the project) because the
+  # static configuration refers to it.
+  gateway:
+    name: corelog_gateway
+  # Only the socket proxy and Traefik. internal: true means no route to the outside at all.
+  gateway_socket:
+    name: corelog_gateway_socket
+    internal: true

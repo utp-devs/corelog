@@ -8,6 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/jhonsferg/corelog/internal/platform/logger"
 )
 
 // panicBody is the standard error envelope of an unexpected failure. It never carries the panic value or the stack.
@@ -20,6 +22,7 @@ func Recoverer(log *slog.Logger) func(http.Handler) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
+	log = slog.New(logger.NewTraceHandler(log.Handler()))
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
@@ -30,7 +33,7 @@ func Recoverer(log *slog.Logger) func(http.Handler) http.Handler {
 				if rec == http.ErrAbortHandler { //nolint:errorlint // the sentinel is compared by identity on purpose
 					panic(rec)
 				}
-				log.Error("panic recovered", "panic", rec, "stack", string(debug.Stack()),
+				log.ErrorContext(r.Context(), "panic recovered", "panic", rec, "stack", string(debug.Stack()),
 					"request_id", middleware.GetReqID(r.Context()), "method", r.Method, "route", routePattern(r))
 				if r.Header.Get("Connection") == "Upgrade" {
 					return
@@ -51,6 +54,7 @@ func RequestLogger(log *slog.Logger) func(http.Handler) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
+	log = slog.New(logger.NewTraceHandler(log.Handler()))
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/health" || r.URL.Path == "/ready" {
