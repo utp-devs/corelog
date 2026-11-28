@@ -301,4 +301,8 @@ Marca cada punto antes de abrir el servicio a usuarios reales.
 
 ## Observabilidad y borde opcionales
 
-Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/observability.yml` (Collector de OpenTelemetry, Prometheus, Grafana, Loki y Tempo, solo en `127.0.0.1`) y `deploy/compose/edge.yml` (Caddy para un entorno de pruebas o una migración futura; no sustituye al nginx con WAF y Anubis de producción). Cómo arrancarlos, variables, alertas y consumo: [observabilidad.md](observabilidad.md).
+Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/observability.yml` (Collector de OpenTelemetry, Prometheus, Grafana, Loki y Jaeger, solo en `127.0.0.1`) y `deploy/compose/edge.yml` (Caddy para un entorno de pruebas o una migración futura; no sustituye al nginx con WAF y Anubis de producción). Cómo arrancarlos, variables, alertas y consumo: [observabilidad.md](observabilidad.md).
+
+## Pasarela de API opcional (Traefik)
+
+`deploy/compose/gateway.yml` añade Traefik v3 como pasarela y registro de servicios de un solo nodo: los servicios se registran con etiquetas, el nginx del host sigue siendo el borde público y reenvía a `127.0.0.1:18000`. Tampoco se aplica solo. Arquitectura, etiquetas, subdominios de módulos, acceso por túnel SSH al panel y a Jaeger, despliegue y reversión: [gateway.md](gateway.md). Plantillas de nginx y su procedimiento de cambio: `deploy/vps/nginx/README.md`.

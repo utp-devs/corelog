@@ -1,0 +1,21 @@
+# Transports towards the services (file provider). A service picks one with the label
+#   traefik.http.services.<name>.loadbalancer.serverstransport=<name>@file
+# The default transport (static file) gives a service 60 s to start answering.
+http:
+  serversTransports:
+    # Event streams (SSE): the response headers arrive at once but the body never ends, so there is no
+    # response header timeout and the connection is kept open as long as the client reads. Combined with
+    # writeTimeout 0 on the entrypoint, nothing in the gateway cuts a stream.
+    stream:
+      forwardingTimeouts:
+        dialTimeout: 5s
+        responseHeaderTimeout: 0s
+        idleConnTimeout: 300s
+      maxIdleConnsPerHost: 10
+
+    # Slow endpoints (exports, reports): wait up to 5 minutes for the first byte.
+    slow:
+      forwardingTimeouts:
+        dialTimeout: 5s
+        responseHeaderTimeout: 300s
+        idleConnTimeout: 90s

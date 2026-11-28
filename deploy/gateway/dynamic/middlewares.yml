@@ -1,0 +1,122 @@
+# Reusable middlewares (file provider, reloaded on change). Services reference them from labels as
+# <name>@file, for example: traefik.http.routers.sample.middlewares=secure-headers@file,compress@file
+#
+# Order that works for an API route:
+#   strip-internal-headers (already on the entrypoint) > rate-limit-* > inflight-limit > body-limit
+#   > circuit-breaker > compress > (retry, only on routers that match GET/HEAD)
+# Never put body-limit, compress or inflight-limit on a long-lived event stream (see transports.yml).
+http:
+  middlewares:
+    # Same response headers as the web image (web/nginx/security-headers.conf). HSTS is added by the host
+    # nginx; the CSP of the web is also sent by the web image, so it is not repeated here.
+    secure-headers:
+      headers:
+        customResponseHeaders:
+          X-Content-Type-Options: "nosniff"
+          X-Frame-Options: "DENY"
+          Referrer-Policy: "strict-origin-when-cross-origin"
+          Permissions-Policy: "camera=(), microphone=(), geolocation=()"
+          Cross-Origin-Opener-Policy: "same-origin"
+
+    # General API budget per client address: same figure as the nginx zone api_limit (600 r/min, burst 60).
+    # The client address is the first one that is not a Docker hop (nginx sends a single X-Forwarded-For).
+    rate-limit-api:
+      rateLimit:
+        average: 600
+        period: 1m
+        burst: 60
+        sourceCriterion:
+          ipStrategy:
+            excludedIPs: ["127.0.0.1/32", "172.16.0.0/12"]
+
+    # Stricter budget for login, registration and password recovery (nginx auth_limit: 10 r/min, burst 5).
+    rate-limit-auth:
+      rateLimit:
+        average: 10
+        period: 1m
+        burst: 5
+        sourceCriterion:
+          ipStrategy:
+            excludedIPs: ["127.0.0.1/32", "172.16.0.0/12"]
+
+    # gzip/brotli for JSON and text. Streams and already compressed types are left alone.
+    compress:
+      compress:
+        minResponseBodyBytes: 1024
+        encodings: [zstd, br, gzip]
+        excludedContentTypes: [text/event-stream, application/octet-stream, application/zip, image/png, image/jpeg]
+
+    # Maximum number of requests in flight per client address (protects a service from one noisy client).
+    # Not for event streams: each stream is one request in flight for hours.
+    inflight-limit:
+      inFlightReq:
+        amount: 50
+        sourceCriterion:
+          ipStrategy:
+            excludedIPs: ["127.0.0.1/32", "172.16.0.0/12"]
+
+    # Retries the request when the connection to the service fails. A middleware cannot filter by method:
+    # attach it only to a router whose rule contains (Method(`GET`) || Method(`HEAD`)) so unsafe requests are never replayed.
+    retry:
+      retry:
+        attempts: 2
+        initialInterval: 100ms
+
+    # Opens when 30 % of the traffic fails (network errors or 5xx), answers 503 for 30 s, then probes again.
+    circuit-breaker:
+      circuitBreaker:
+        expression: "NetworkErrorRatio() > 0.30 || ResponseCodeRatio(500, 600, 0, 600) > 0.30"
+        checkPeriod: 10s
+        fallbackDuration: 30s
+        recoveryDuration: 10s
+        responseCode: 503
+
+    # Request body limit: 25 MB (the web image client_max_body_size), the first 1 MiB held in memory.
+    # The host nginx already caps uploads at 20 MB; this protects traffic that reaches Traefik some other way.
+    body-limit:
+      buffering:
+        maxRequestBodyBytes: 26214400
+        memRequestBodyBytes: 1048576
+
+    # CORS for browser modules on a sibling subdomain. Origins: the main web and any <module>.corelog.utpdevs.dev
+    # (HTTPS only, no wildcard origin). Credentials are allowed, so the origin is always echoed, never "*".
+    # Do NOT attach it to a service that already answers CORS itself (the current API does, through
+    # CORS_ALLOWED_ORIGINS): two Access-Control-Allow-Origin headers make the browser reject the response.
+    cors-corelog:
+      headers:
+        accessControlAllowOriginListRegex:
+          - '^https://([a-z0-9-]+\.)*corelog\.utpdevs\.dev$'
+        accessControlAllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        accessControlAllowHeaders: [Authorization, Content-Type, Accept, X-Request-ID, Idempotency-Key, X-Org-ID]
+        accessControlExposeHeaders: [X-Request-ID, Retry-After, ETag]
+        accessControlAllowCredentials: true
+        accessControlMaxAge: 600
+        addVaryHeader: true
+
+    # Removes identity headers a client could send to impersonate someone. It already runs on the entrypoint
+    # for every route (an empty value deletes the header). Traefik cannot delete by wildcard: when a service
+    # starts to trust a new header name, add it here. The future identity service sets these AFTER this step.
+    strip-internal-headers:
+      headers:
+        customRequestHeaders:
+          X-Internal-User: ""
+          X-Internal-User-Id: ""
+          X-Internal-Org: ""
+          X-Internal-Org-Id: ""
+          X-Internal-Roles: ""
+          X-Internal-Scopes: ""
+          X-Internal-Auth: ""
+          X-Internal-Tenant: ""
+          X-Internal-Service: ""
+          X-Internal-Request-Id: ""
+          X-Forwarded-User: ""
+          X-Forwarded-Email: ""
+          X-Forwarded-Groups: ""
+          X-Forwarded-Preferred-Username: ""
+          X-Auth-Request-User: ""
+          X-Auth-Request-Email: ""
+          X-Remote-User: ""
+          X-Authenticated-User: ""
+          X-User-Id: ""
+          X-User-Roles: ""
+          X-Tenant-Id: ""
