@@ -184,7 +184,7 @@ func TestSearchUsesIndexesAndStaysFast(t *testing.T) {
 		if err != nil {
 			t.Fatalf("explain %q: %v", jql, err)
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		var sb strings.Builder
 		for rows.Next() {
 			var line string

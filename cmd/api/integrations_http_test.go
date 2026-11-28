@@ -531,7 +531,7 @@ func TestCSVImportAndExportThroughTheRealRouter(t *testing.T) {
 	}
 
 	// Real run.
-	status, body = multipartCSV(t, env, upload, env.lead, "jira.csv", csvText)
+	_, body = multipartCSV(t, env, upload, env.lead, "jira.csv", csvText)
 	jobID = tfData(t, body)["job_id"].(string)
 	start = "/projects/" + project + "/import/csv/" + jobID + "/start"
 	if status, body = env.client.do(http.MethodPost, start, env.lead, map[string]any{"mapping": mapping}); status != http.StatusAccepted {

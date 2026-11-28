@@ -51,7 +51,7 @@ func TestSecurityHeadersOnEveryRoute(t *testing.T) {
 	f := newAuthzFixture(t)
 	check := func(label string, rec *httptest.ResponseRecorder) {
 		for _, h := range securityHeaders {
-			if rec.Header().Get(h) == "" && !(h == "Cache-Control" && isHealthLabel(label)) {
+			if rec.Header().Get(h) == "" && (h != "Cache-Control" || !isHealthLabel(label)) {
 				t.Errorf("%s: %d without %s", label, rec.Code, h)
 			}
 		}

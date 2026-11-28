@@ -20,7 +20,6 @@ var fixedNow = time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 // fakeRepo keeps versions and issue links in memory. Issue categories are set per issue by the test.
 type fakeRepo struct {
 	versions  map[uuid.UUID]*domain.Version
-	links     map[[3]uuid.UUID]bool // issue, version, kind (kind as uuid-less key via kindKey)
 	linkKinds map[linkKey]bool
 	issues    map[uuid.UUID]issueRow
 }

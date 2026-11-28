@@ -307,10 +307,10 @@ func prefixField(err error, prefix string) error {
 		if d.Field != "" {
 			field += "." + d.Field
 		}
-		out.WithDetails(apperror.FieldError{Field: field, Message: d.Message})
+		_ = out.WithDetails(apperror.FieldError{Field: field, Message: d.Message})
 	}
 	if len(ae.Details) == 0 {
-		out.WithDetails(apperror.FieldError{Field: prefix, Message: ae.Message})
+		_ = out.WithDetails(apperror.FieldError{Field: prefix, Message: ae.Message})
 	}
 	return out
 }

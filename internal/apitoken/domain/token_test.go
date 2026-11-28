@@ -30,7 +30,7 @@ func TestGenerateFormatAndHash(t *testing.T) {
 			t.Fatalf("prefix %q", got)
 		}
 	}
-	if Hash("a") == Hash("b") || Hash("a") != Hash("a") {
+	if first := Hash("a"); first == Hash("b") || first != Hash("a") {
 		t.Fatal("hash must be deterministic and collision free for distinct inputs")
 	}
 	if DisplayPrefix("cl") != "cl" {

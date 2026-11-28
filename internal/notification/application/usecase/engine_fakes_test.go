@@ -274,16 +274,6 @@ func (o *memOutbox) Retry(_ context.Context, id uuid.UUID, now time.Time) (bool,
 	return true, nil
 }
 
-func (o *memOutbox) pending() []*port.OutboxEntry {
-	var out []*port.OutboxEntry
-	for _, e := range o.entries {
-		if e.Status == port.OutboxPending {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
 type fakeRenderer struct{}
 
 func (fakeRenderer) Notice(e port.Email) port.Rendered {

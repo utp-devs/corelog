@@ -151,7 +151,7 @@ func (c *recordingConn) PrepareContext(ctx context.Context, query string) (drive
 	if p, ok := c.Conn.(driver.ConnPrepareContext); ok {
 		return p.PrepareContext(ctx, query)
 	}
-	return c.Conn.Prepare(query)
+	return c.Prepare(query)
 }
 
 // Ping forwards the liveness check of the pool.

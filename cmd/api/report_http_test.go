@@ -105,16 +105,25 @@ func TestProjectReportsThroughTheRealRouter(t *testing.T) {
 		}
 	}
 	status, body = env.client.do(http.MethodGet, base+"/workload", env.lead, nil)
+	if status != http.StatusOK {
+		t.Fatalf("report: %d %v", status, body)
+	}
 	summary := tfData(t, body)["summary"].(map[string]any)
 	if summary["open"].(float64) != 1 || summary["remaining_hours"].(float64) != 0 {
 		t.Fatalf("workload summary = %v", summary)
 	}
 	status, body = env.client.do(http.MethodGet, base+"/created-vs-resolved?from="+from+"&to="+to+"&interval=week", env.lead, nil)
+	if status != http.StatusOK {
+		t.Fatalf("report: %d %v", status, body)
+	}
 	summary = tfData(t, body)["summary"].(map[string]any)
 	if summary["created"].(float64) != 2 || summary["resolved"].(float64) != 1 {
 		t.Fatalf("created-vs-resolved summary = %v", summary)
 	}
 	status, body = env.client.do(http.MethodGet, base+"/time-tracking?from="+from+"&to="+to, env.lead, nil)
+	if status != http.StatusOK {
+		t.Fatalf("report: %d %v", status, body)
+	}
 	summary = tfData(t, body)["summary"].(map[string]any)
 	if summary["spent_hours"].(float64) != 1 || summary["estimate_hours"].(float64) != 2 || summary["accuracy_percent"].(float64) != 50 {
 		t.Fatalf("time-tracking summary = %v", summary)

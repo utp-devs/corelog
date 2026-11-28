@@ -73,7 +73,7 @@ func waitClosed(t *testing.T, conn net.Conn, limit time.Duration) bool {
 	for {
 		if _, err := conn.Read(buf); err != nil {
 			ne, isNet := err.(net.Error)
-			return !(isNet && ne.Timeout())
+			return !isNet || !ne.Timeout()
 		}
 	}
 }

@@ -73,24 +73,6 @@ func (s *IssueService) resolvePriorityInto(ctx context.Context, issue *domain.Is
 	return nil
 }
 
-// applyResolution gives a done issue its default resolution when it has none. Reopening is handled by the domain.
-func (s *IssueService) applyResolution(ctx context.Context, issue *domain.Issue) error {
-	if s.catalog == nil || issue.ResolutionID != nil {
-		return nil
-	}
-	if issue.Status != domain.StatusResolved && issue.Status != domain.StatusClosed {
-		return nil
-	}
-	item, err := s.catalog.Select(ctx, issue.ProjectID, domain.CatalogResolution, port.CatalogSelector{Default: true})
-	if err != nil {
-		return err
-	}
-	id := item.ID
-	issue.ResolutionID = &id
-	issue.ResolutionRef = domain.RefOf(item)
-	return nil
-}
-
 // selectorFor turns the optional id and legacy value of a request into a catalog selector. The boolean reports
 // whether the caller named the item explicitly (as opposed to the organization default).
 func selectorFor(id *uuid.UUID, legacy string) (port.CatalogSelector, bool) {

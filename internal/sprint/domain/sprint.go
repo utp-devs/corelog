@@ -130,7 +130,7 @@ func (s *Sprint) Start(now time.Time, p StartParams) error {
 	if s.Status != StatusPlanned {
 		return ErrSprintNotPlanned
 	}
-	patch := Patch{Name: p.Name, Goal: p.Goal, StartDate: p.StartDate, EndDate: p.EndDate}
+	patch := Patch(p)
 	// Edit rejects closed sprints only, so it works on the planned sprint before the status changes.
 	if err := s.Edit(now, patch); err != nil {
 		return err

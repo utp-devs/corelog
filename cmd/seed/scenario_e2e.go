@@ -39,7 +39,7 @@ func (e2eScenario) Run(ctx context.Context, db *sqlx.DB, opts Options) error {
 	if err := persist(ctx, db, buildE2E(opts.PasswordHash)); err != nil {
 		return err
 	}
-	fmt.Fprintln(opts.Out, "Cuentas creadas (la contrasena es SEED_PASSWORD):")
+	_, _ = fmt.Fprintln(opts.Out, "Cuentas creadas (la contrasena es SEED_PASSWORD):")
 	printE2EAccounts(opts.Out)
 	return nil
 }
@@ -175,7 +175,7 @@ func e2eAccountLines() []string {
 
 func printE2EAccounts(out io.Writer) {
 	for _, line := range e2eAccountLines() {
-		fmt.Fprintln(out, line)
+		_, _ = fmt.Fprintln(out, line)
 	}
 }
 

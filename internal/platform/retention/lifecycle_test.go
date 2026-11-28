@@ -307,7 +307,7 @@ func TestLifecycleJobRunsOnlyOnceAtATime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	var got bool
 	if err := conn.GetContext(context.Background(), &got, `SELECT pg_try_advisory_lock($1)`, lockSoftDeleted); err != nil || !got {
 		t.Fatalf("lock not taken: %v", err)

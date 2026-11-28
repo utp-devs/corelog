@@ -132,10 +132,9 @@ type fakeIssues struct{ snap domain.Snapshot }
 func (f fakeIssues) Snapshot(context.Context, uuid.UUID) (domain.Snapshot, error) { return f.snap, nil }
 
 type fakeActions struct {
-	calls   []string
-	failOn  string
-	onCall  func(ctx context.Context, name string)
-	subtask string
+	calls  []string
+	failOn string
+	onCall func(ctx context.Context, name string)
 }
 
 func (a *fakeActions) record(ctx context.Context, name string) error {
@@ -561,7 +560,7 @@ func TestScheduledRules(t *testing.T) {
 		t.Fatalf("second run: %d calls", len(e.actions.calls))
 	}
 	// A disabled scheduled rule never runs.
-	e.repo.SetEnabled(ctx, rule.ID, false, e.clk.T)
+	_, _ = e.repo.SetEnabled(ctx, rule.ID, false, e.clk.T)
 	_ = e.engine.RunScheduled(ctx, e.clk.T.Add(48*time.Hour))
 	if len(e.actions.calls) != 4 {
 		t.Fatal("disabled rule ran")

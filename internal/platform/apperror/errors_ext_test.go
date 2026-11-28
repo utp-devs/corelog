@@ -24,7 +24,7 @@ func TestWithCodeAndDetails(t *testing.T) {
 		if got != err {
 			t.Fatal("WithDetails must return the same error pointer")
 		}
-		got.WithDetails(FieldError{Field: "email", Message: "is invalid"})
+		_ = got.WithDetails(FieldError{Field: "email", Message: "is invalid"})
 		want := []FieldError{{Field: "title", Message: "is required"}, {Field: "email", Message: "is invalid"}}
 		if !reflect.DeepEqual(err.Details, want) {
 			t.Errorf("details = %+v, want %+v", err.Details, want)

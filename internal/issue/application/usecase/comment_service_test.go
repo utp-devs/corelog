@@ -379,7 +379,7 @@ func TestCommentReplyRules(t *testing.T) {
 	}
 
 	root := f.create(f.author, "Raiz").Comment.Comment
-	f.svc.DeleteComment(f.ctx, f.actor(f.author), root.ID)
+	_ = f.svc.DeleteComment(f.ctx, f.actor(f.author), root.ID)
 	_, err = f.svc.CreateComment(f.ctx, f.actor(f.bob), port.CommentCreateInput{IssueID: f.issue.ID, Body: "x", ParentID: &root.ID})
 	if apperror.CodeOf(err) != "issue.comment_parent_invalid" {
 		t.Fatalf("reply to deleted parent: %v", err)

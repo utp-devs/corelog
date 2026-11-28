@@ -137,7 +137,6 @@ type v2Transitions struct {
 	input   port.TransitionInput
 	expect  uuid.UUID
 	repo    *v2Repo
-	toState uuid.UUID
 }
 
 func (t *v2Transitions) Options(context.Context, uuid.UUID, string, uuid.UUID) ([]port.TransitionOption, error) {
@@ -242,7 +241,7 @@ func TestV2MoveWithinTheSameColumnOnlyReranks(t *testing.T) {
 	if err != nil || res.Transitioned || len(f.trans.ran) != 0 {
 		t.Fatalf("same-column move: %v %+v ran=%v", err, res, f.trans.ran)
 	}
-	if got := f.repo.ranks[f.issue]; !(got > "m" && got < "t") || got != res.Rank {
+	if got := f.repo.ranks[f.issue]; (got <= "m" || got >= "t") || got != res.Rank {
 		t.Fatalf("rank after anchor = %q, want between m and t", got)
 	}
 }
@@ -252,13 +251,13 @@ func TestV2MoveRankNeighbors(t *testing.T) {
 	if _, err := f.move(port.MoveInput{IssueID: f.issue, ColumnID: f.colTodo, BeforeIssueID: v2RankB}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.repo.ranks[f.issue]; !(got > "g" && got < "m") {
+	if got := f.repo.ranks[f.issue]; got <= "g" || got >= "m" {
 		t.Fatalf("rank before anchor = %q, want between g and m", got)
 	}
 	if _, err := f.move(port.MoveInput{IssueID: f.issue, ColumnID: f.colTodo, BeforeIssueID: v2RankFirst}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.repo.ranks[f.issue]; !(got < "g") {
+	if got := f.repo.ranks[f.issue]; got >= "g" {
 		t.Fatalf("rank before the first card = %q, want below g", got)
 	}
 	_, err := f.move(port.MoveInput{IssueID: f.issue, ColumnID: f.colTodo, BeforeIssueID: uuid.New()})

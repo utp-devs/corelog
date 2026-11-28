@@ -338,7 +338,7 @@ func (d *DataSource) Burndown(ctx context.Context, viewer port.Viewer, cfg domai
 	data.Sprint = &port.BurndownSprint{ID: sp.ID, Name: sp.Name, ProjectKey: sp.ProjectKey, StartDate: dateStr(&start), EndDate: dateStr(&end)}
 	span := end.Sub(start).Hours() / 24
 	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
-		ideal := total
+		var ideal float64
 		if span > 0 {
 			ideal = total * (1 - (day.Sub(start).Hours()/24)/span)
 		} else {

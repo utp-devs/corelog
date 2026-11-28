@@ -63,7 +63,7 @@ func TestBusDeliversAcrossInstances(t *testing.T) {
 	go busA.Run(ctx)
 	go busB.Run(ctx)
 	deadline := time.Now().Add(10 * time.Second)
-	for !(busA.Listening() && busB.Listening()) {
+	for !busA.Listening() || !busB.Listening() {
 		if time.Now().After(deadline) {
 			t.Fatal("listeners did not start")
 		}

@@ -20,7 +20,6 @@ import (
 // fakeRepo keeps notes in memory and scopes every call to the owner, like the real repository.
 type fakeRepo struct {
 	notes map[uuid.UUID]domain.Note
-	tick  int
 }
 
 func newFakeRepo() *fakeRepo { return &fakeRepo{notes: map[uuid.UUID]domain.Note{}} }

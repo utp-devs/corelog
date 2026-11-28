@@ -170,8 +170,8 @@ func (v *validator) function(f *Func, def *FieldDef) {
 }
 
 func arityText(s FuncSpec) string {
-	switch {
-	case s.MinArgs == s.MaxArgs:
+	switch s.MinArgs {
+	case s.MaxArgs:
 		return strconv.Itoa(s.MinArgs)
 	}
 	return fmt.Sprintf("entre %d y %d", s.MinArgs, s.MaxArgs)

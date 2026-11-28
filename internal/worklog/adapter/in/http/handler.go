@@ -19,8 +19,6 @@ import (
 	"github.com/jhonsferg/corelog/internal/worklog/domain"
 )
 
-const dateLayout = "2006-01-02"
-
 // Handler serves the worklog routes.
 type Handler struct {
 	service   port.Service

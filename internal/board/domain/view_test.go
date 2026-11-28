@@ -188,7 +188,7 @@ func TestAssembleViewColumnsWIPAndUnmapped(t *testing.T) {
 		t.Errorf("unmapped = %d %q", view.UnmappedCount, view.Unmapped.Name)
 	}
 	all := AssembleView(board, cards, nil, nil, QueryContext{})
-	if all.Columns[1].Count != 3 || all.Columns[1].Estimate != 2 || all.Swimlanes != nil && len(all.Swimlanes) != 0 {
+	if all.Columns[1].Count != 3 || all.Columns[1].Estimate != 2 || len(all.Swimlanes) != 0 {
 		t.Errorf("unfiltered doing column = %+v lanes=%v", all.Columns[1], all.Swimlanes)
 	}
 }

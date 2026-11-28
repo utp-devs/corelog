@@ -12,10 +12,10 @@ func assertBetween(t *testing.T, a, r, b string) {
 	if err := validate(r); err != nil {
 		t.Fatalf("Between(%q, %q) returned invalid rank %q: %v", a, b, r, err)
 	}
-	if a != "" && !(a < r) {
+	if a != "" && a >= r {
 		t.Fatalf("Between(%q, %q) = %q, want %q < result", a, b, r, a)
 	}
-	if b != "" && !(r < b) {
+	if b != "" && r >= b {
 		t.Fatalf("Between(%q, %q) = %q, want result < %q", a, b, r, b)
 	}
 }
@@ -24,7 +24,7 @@ func assertBetween(t *testing.T, a, r, b string) {
 func assertStrictlyIncreasing(t *testing.T, list []string) {
 	t.Helper()
 	for i := 1; i < len(list); i++ {
-		if !(list[i-1] < list[i]) {
+		if list[i-1] >= list[i] {
 			t.Fatalf("order broken at %d: %q >= %q", i, list[i-1], list[i])
 		}
 	}

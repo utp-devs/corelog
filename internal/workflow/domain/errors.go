@@ -57,7 +57,7 @@ func IssuesError(issues []Issue) error {
 	}
 	err := apperror.WithCode(apperror.KindValidation, CodeInvalidWorkflow, "el flujo de trabajo no es válido")
 	for _, issue := range issues {
-		err.WithDetails(apperror.FieldError{Field: issue.Path, Message: issue.Message})
+		_ = err.WithDetails(apperror.FieldError{Field: issue.Path, Message: issue.Message})
 	}
 	return err
 }

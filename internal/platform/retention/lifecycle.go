@@ -385,7 +385,7 @@ func (l *Lifecycle) locked(ctx context.Context, key int64, fn func(ctx context.C
 	if err != nil {
 		return rep, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	var got bool
 	if err := conn.GetContext(ctx, &got, `SELECT pg_try_advisory_lock($1)`, key); err != nil {
 		return rep, err

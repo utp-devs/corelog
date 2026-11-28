@@ -37,10 +37,10 @@ func FuzzBetween(f *testing.F) {
 		if validate(r) != nil {
 			t.Fatalf("Between(%q, %q) returned invalid rank %q", a, b, r)
 		}
-		if a != "" && !(a < r) {
+		if a != "" && a >= r {
 			t.Fatalf("Between(%q, %q) = %q, not above lower bound", a, b, r)
 		}
-		if b != "" && !(r < b) {
+		if b != "" && r >= b {
 			t.Fatalf("Between(%q, %q) = %q, not below upper bound", a, b, r)
 		}
 	})

@@ -70,7 +70,7 @@ func TestTokenizeByteOffsetsWithUTF8(t *testing.T) {
 	}
 	// "niño" starts after `summary ~ "canción" AND ` which is 25 characters but more bytes.
 	want := strings.Index(in, "niño")
-	var got int = -1
+	var got = -1
 	for _, tk := range toks {
 		if tk.Kind == TokWord && tk.Text == "niño" {
 			got = tk.Pos

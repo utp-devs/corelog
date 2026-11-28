@@ -68,10 +68,6 @@ type updateDetailsRequest struct {
 	Custom      map[string]json.RawMessage `json:"custom"`
 }
 
-type updateCommentRequest struct {
-	Body string `json:"body" validate:"required,min=1,max=5000"`
-}
-
 type updateRankRequest struct {
 	Rank string `json:"rank" validate:"required,max=64"`
 }

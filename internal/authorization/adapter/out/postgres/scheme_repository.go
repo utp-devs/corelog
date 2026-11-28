@@ -34,7 +34,7 @@ func (r *SchemeRepository) Load(ctx context.Context, projectID uuid.UUID) (*doma
 	if err != nil {
 		return nil, apperror.Wrap(apperror.KindInternal, "failed to load permission scheme", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	index := map[domain.Permission]int{}
 	var grants []domain.Grant

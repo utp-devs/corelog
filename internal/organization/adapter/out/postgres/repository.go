@@ -254,7 +254,7 @@ ORDER BY o.name, o.id`, userID)
 	}
 	out := make([]port.Membership, 0, len(rows))
 	for _, row := range rows {
-		org, err := row.orgRow.toDomain()
+		org, err := row.toDomain()
 		if err != nil {
 			return nil, err
 		}

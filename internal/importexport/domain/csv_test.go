@@ -68,7 +68,6 @@ func TestParseCSVRejections(t *testing.T) {
 }
 
 func codeOf(err error) string {
-	type coder interface{ error }
 	for _, e := range []error{ErrFileTooLarge, ErrNotUTF8, ErrEmptyFile, ErrTooManyRows, ErrBadCSV} {
 		if err == e {
 			switch e {
@@ -217,7 +216,7 @@ func TestFormulaInjectionProtection(t *testing.T) {
 }
 
 func TestSanitize(t *testing.T) {
-	if got := Sanitize("a\x00b\x1bc​d\te\nf\r"); got != "abc​d\te\nf\r" {
+	if got := Sanitize("a\x00b\x1bc\u200bd\te\nf\r"); got != "abc\u200bd\te\nf\r" {
 		t.Fatalf("Sanitize = %q", got)
 	}
 	if got := Sanitize("=+-@ kept"); got != "=+-@ kept" {

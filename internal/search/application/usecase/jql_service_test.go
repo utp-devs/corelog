@@ -83,7 +83,7 @@ func TestJQLSearchRunsValidatedQuery(t *testing.T) {
 		t.Fatalf("query handed to the searcher: %+v", s.last)
 	}
 	// The viewer's own time zone wins over the directory.
-	svc.Search(context.Background(), port.SearchInput{Viewer: port.Viewer{UserID: viewerA.UserID, Timezone: "UTC"}})
+	_, _ = svc.Search(context.Background(), port.SearchInput{Viewer: port.Viewer{UserID: viewerA.UserID, Timezone: "UTC"}})
 	if s.last.Viewer.Timezone != "UTC" {
 		t.Fatalf("explicit zone replaced: %q", s.last.Viewer.Timezone)
 	}

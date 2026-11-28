@@ -117,13 +117,13 @@ func TestPlanSectionPlacesBetweenNeighbours(t *testing.T) {
 	m1, m2 := uuid.New(), uuid.New()
 	for pos := 0; pos <= 3; pos++ {
 		ranks, rebalanced := PlanSection(existing, []uuid.UUID{m1, m2}, pos)
-		if rebalanced || !(ranks[m1] < ranks[m2]) {
+		if rebalanced || ranks[m1] >= ranks[m2] {
 			t.Fatalf("pos %d: ranks %v rebalanced %v", pos, ranks, rebalanced)
 		}
-		if pos > 0 && !(existing[pos-1].Rank < ranks[m1]) {
+		if pos > 0 && existing[pos-1].Rank >= ranks[m1] {
 			t.Fatalf("pos %d: not after lower neighbour", pos)
 		}
-		if pos < 3 && !(ranks[m2] < existing[pos].Rank) {
+		if pos < 3 && ranks[m2] >= existing[pos].Rank {
 			t.Fatalf("pos %d: not before upper neighbour", pos)
 		}
 	}
@@ -137,7 +137,7 @@ func TestPlanSectionRebalancesWhenRanksCollide(t *testing.T) {
 	if !rebalanced || len(ranks) != 3 {
 		t.Fatalf("want a full rebalance of 3 issues, got %v (%v)", ranks, rebalanced)
 	}
-	if !(ranks[a] < ranks[moved] && ranks[moved] < ranks[b]) {
+	if ranks[a] >= ranks[moved] || ranks[moved] >= ranks[b] {
 		t.Fatalf("order not kept: %v", ranks)
 	}
 }

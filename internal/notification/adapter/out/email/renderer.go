@@ -191,7 +191,7 @@ func listText(e port.Email, head string) string {
 		text.WriteString("* " + line + "\n  " + l.Link + "\n")
 	}
 	if more := e.Total - len(e.Lines); more > 0 {
-		text.WriteString(fmt.Sprintf("... y %d mas\n", more))
+		fmt.Fprintf(&text, "... y %d mas\n", more)
 	}
 	text.WriteString(footerText + e.Preference + "\n")
 	return text.String()

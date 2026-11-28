@@ -137,7 +137,7 @@ var (
 func ErrConsentRequired(missing []Slug) *apperror.Error {
 	err := apperror.WithCode(apperror.KindValidation, "legal.consent_required", "Debe aceptar los documentos legales vigentes para continuar")
 	for _, s := range missing {
-		err.WithDetails(apperror.FieldError{Field: string(s), Message: "Falta aceptar la version vigente"})
+		_ = err.WithDetails(apperror.FieldError{Field: string(s), Message: "Falta aceptar la version vigente"})
 	}
 	return err
 }
@@ -146,7 +146,7 @@ func ErrConsentRequired(missing []Slug) *apperror.Error {
 func ErrConsentPending(missing []Slug) *apperror.Error {
 	err := apperror.WithCode(apperror.KindForbidden, "legal.consent_pending", "Debe aceptar los documentos legales vigentes antes de continuar")
 	for _, s := range missing {
-		err.WithDetails(apperror.FieldError{Field: string(s), Message: "Falta aceptar la version vigente"})
+		_ = err.WithDetails(apperror.FieldError{Field: string(s), Message: "Falta aceptar la version vigente"})
 	}
 	return err
 }
