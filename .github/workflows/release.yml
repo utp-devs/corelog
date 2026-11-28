@@ -153,7 +153,7 @@ jobs:
             echo "### What changed"
             echo ""
             if [ "${PREVIOUS}" != "none" ]; then
-              git log --oneline --no-merges "${PREVIOUS}..HEAD" | sed 's/^/- /'
+              git log --oneline --no-merges "${PREVIOUS}..HEAD" | sed -n '1,500p' | sed 's/^/- /'
             else
               git log --oneline --no-merges -20 | sed 's/^/- /'
             fi
@@ -161,10 +161,17 @@ jobs:
             echo ""
             echo "### Files changed"
             echo ""
+            # GitHub rejects release notes over 125000 characters, so a large release lists only the first files.
             if [ "${PREVIOUS}" != "none" ]; then
-              git diff --name-status "${PREVIOUS}..HEAD" | sed 's/^/- /'
+              changed_files="$(git diff --name-status "${PREVIOUS}..HEAD")"
             else
-              git show --name-status --format="" HEAD | sed '/^$/d' | sed 's/^/- /'
+              changed_files="$(git show --name-status --format="" HEAD | sed '/^$/d')"
+            fi
+            total_files="$(printf '%s\n' "${changed_files}" | wc -l | tr -d ' ')"
+            printf '%s\n' "${changed_files}" | sed -n '1,200p' | sed 's/^/- /'
+            if [ "${total_files}" -gt 200 ]; then
+              echo ""
+              echo "_...and $((total_files - 200)) more files. See the full diff link above._"
             fi
           } > release-notes.md
 
