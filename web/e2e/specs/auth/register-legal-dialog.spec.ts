@@ -21,6 +21,10 @@ const ACCOUNT = {
 /** The dialog mask covers the whole viewport and the panel is centered and fully inside it. */
 async function expectCoversViewport(page: Page): Promise<void> {
   const viewport = page.viewportSize();
+  // Measure at rest: the panel slides in on open and is a few pixels off while it animates.
+  await page
+    .getByRole('dialog')
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   // The mask is the fixed-position ancestor of the dialog.
   const mask = await page.getByRole('dialog').evaluate((el) => {
     let node: HTMLElement | null = el.parentElement;
@@ -38,7 +42,7 @@ async function expectCoversViewport(page: Page): Promise<void> {
   expect(panel.x).toBeGreaterThanOrEqual(0);
   expect(panel.y).toBeGreaterThanOrEqual(0);
   expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1);
-  expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height + 3);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height + 1);
   expect(Math.abs(panel.x + panel.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(2);
 }
 
