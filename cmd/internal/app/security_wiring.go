@@ -119,9 +119,9 @@ func newAuditModule(cfg *config.Config, db *sqlx.DB, orgs orgport.Service) *audi
 
 // startSecurityRuntime runs the audit consumer over the domain events outbox (persisted cursor, at least
 // once, idempotent inserts) until ctx is done. Its periodic cleanups run on the job scheduler.
-func startSecurityRuntime(ctx context.Context, cfg *config.Config, db *sqlx.DB, log *slog.Logger) error {
+func startSecurityRuntime(ctx context.Context, cfg *config.Config, db, sessionDB *sqlx.DB, log *slog.Logger) error {
 	module := audit.NewModule(auditpostgres.NewRepository(db), nil, cfg.Security.AuditRetentionDays, cfg.Auth.JWTSecret, clock.RealClock{})
-	dispatcher, err := events.NewDispatcher(db, []events.Consumer{module.Consumer}, events.Options{Logger: log})
+	dispatcher, err := events.NewDispatcher(sessionDB, []events.Consumer{module.Consumer}, events.Options{Logger: log})
 	if err != nil {
 		return err
 	}

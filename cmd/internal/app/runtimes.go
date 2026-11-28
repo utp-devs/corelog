@@ -14,8 +14,10 @@ import (
 // runtimeDeps are what the runtimes need. extraConsumers is a test seam: outbox consumers added to the
 // webhooks dispatcher.
 type runtimeDeps struct {
-	cfg            *config.Config
-	db             *sqlx.DB
+	cfg *config.Config
+	db  *sqlx.DB
+	// sessionDB is the handle of the work that needs one PostgreSQL session (locks, dispatcher connections).
+	sessionDB      *sqlx.DB
 	log            *slog.Logger
 	app            *application
 	extraConsumers []events.Consumer
@@ -38,22 +40,22 @@ type runtimeDef struct {
 // router and its Start only runs the LISTEN connection that feeds the open notification streams.
 var registry = []runtimeDef{
 	{Name: RuntimeNotificationsDispatch, Async: true, NeedsDB: true, NeedsHub: true, Start: func(ctx context.Context, d runtimeDeps) {
-		if err := startCommentMentionDispatcher(ctx, d.cfg, d.db, d.log); err != nil {
+		if err := startCommentMentionDispatcher(ctx, d.cfg, d.db, d.sessionDB, d.log); err != nil {
 			d.log.Error("notifications dispatcher stopped", "error", err)
 		}
 	}},
 	{Name: RuntimeAudit, Async: true, NeedsDB: true, Start: func(ctx context.Context, d runtimeDeps) {
-		if err := startSecurityRuntime(ctx, d.cfg, d.db, d.log); err != nil {
+		if err := startSecurityRuntime(ctx, d.cfg, d.db, d.sessionDB, d.log); err != nil {
 			d.log.Error("audit dispatcher stopped", "error", err)
 		}
 	}},
 	{Name: RuntimeWebhooks, Async: true, NeedsDB: true, Start: func(ctx context.Context, d runtimeDeps) {
-		if err := runWebhooks(ctx, d.app.integrations, d.db, d.log, d.extraConsumers); err != nil {
+		if err := runWebhooks(ctx, d.app.integrations, d.sessionDB, d.log, d.extraConsumers); err != nil {
 			d.log.Error("webhooks runtime stopped", "error", err)
 		}
 	}},
 	{Name: RuntimeAutomation, Async: true, NeedsDB: true, NeedsHub: true, Start: func(ctx context.Context, d runtimeDeps) {
-		if err := runAutomation(ctx, d.app.integrations, d.db, d.log); err != nil {
+		if err := runAutomation(ctx, d.app.integrations, d.sessionDB, d.log); err != nil {
 			d.log.Error("automation runtime stopped", "error", err)
 		}
 	}},
@@ -61,7 +63,7 @@ var registry = []runtimeDef{
 		runImports(ctx, d.app.integrations)
 	}},
 	{Name: RuntimeScheduler, Async: true, NeedsDB: true, NeedsHub: true, Start: func(ctx context.Context, d runtimeDeps) {
-		startJobs(ctx, d.cfg, d.db, d.log)
+		startJobs(ctx, d.cfg, d.db, d.sessionDB, d.log)
 	}},
 	{Name: RuntimeHTTP, NeedsDB: true, NeedsHub: true, Start: func(ctx context.Context, d runtimeDeps) {
 		if d.app != nil && d.app.stream != nil {
@@ -90,6 +92,10 @@ func allRuntimeNames() []string {
 // startRuntimes launches each named runtime in its own goroutine, in registry order, and returns a function
 // that waits for all of them. A name that is not in the registry is ignored (ResolveSelection validates it).
 func startRuntimes(ctx context.Context, names []string, d runtimeDeps) (wait func()) {
+	if d.sessionDB == nil {
+		// Callers that do not split the session database (tests) use the main handle.
+		d.sessionDB = d.db
+	}
 	var wg sync.WaitGroup
 	for _, name := range names {
 		def := lookupRuntime(name)

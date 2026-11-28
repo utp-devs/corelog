@@ -35,7 +35,7 @@ var currentStream atomic.Pointer[streamRuntime]
 // new login alert and closes the streams of revoked sessions.
 func wireStream(cfg *config.Config, db *sqlx.DB, log *slog.Logger, m *notification.Module, users *userhttp.Handler) {
 	hub := sse.NewHub(sse.Options{MaxPerUser: 5, Buffer: 32})
-	bus := sse.NewBus(hub, db, cfg.Database.DSN(), sse.DefaultChannel, log)
+	bus := sse.NewBus(hub, db, cfg.Database.SessionDSN(), sse.DefaultChannel, log)
 	rt := &streamRuntime{hub: hub, bus: bus}
 	currentStream.Store(rt)
 

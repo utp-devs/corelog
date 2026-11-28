@@ -191,11 +191,11 @@ func (p webhookPoster) Post(ctx context.Context, url string, body []byte) error 
 
 // runWebhooks runs the webhook runtime until ctx is done: the capture consumer of the events outbox and, with
 // background jobs enabled, the delivery worker. extra are additional outbox consumers (tests).
-func runWebhooks(ctx context.Context, in *integrations, db *sqlx.DB, log *slog.Logger, extra []events.Consumer) error {
+func runWebhooks(ctx context.Context, in *integrations, sessionDB *sqlx.DB, log *slog.Logger, extra []events.Consumer) error {
 	if in == nil {
 		return nil
 	}
-	dispatcher, err := events.NewDispatcher(db, append([]events.Consumer{in.webhooks.Service.Consumer()}, extra...), events.Options{Logger: log})
+	dispatcher, err := events.NewDispatcher(sessionDB, append([]events.Consumer{in.webhooks.Service.Consumer()}, extra...), events.Options{Logger: log})
 	if err != nil {
 		return err
 	}
@@ -210,11 +210,11 @@ func runWebhooks(ctx context.Context, in *integrations, db *sqlx.DB, log *slog.L
 
 // runAutomation runs the automation runtime until ctx is done: the rule consumer of the events outbox and, with
 // background jobs enabled, the scheduled rules runner.
-func runAutomation(ctx context.Context, in *integrations, db *sqlx.DB, log *slog.Logger) error {
+func runAutomation(ctx context.Context, in *integrations, sessionDB *sqlx.DB, log *slog.Logger) error {
 	if in == nil {
 		return nil
 	}
-	dispatcher, err := events.NewDispatcher(db, []events.Consumer{in.automation.Engine.Consumer()}, events.Options{Logger: log})
+	dispatcher, err := events.NewDispatcher(sessionDB, []events.Consumer{in.automation.Engine.Consumer()}, events.Options{Logger: log})
 	if err != nil {
 		return err
 	}
@@ -222,7 +222,7 @@ func runAutomation(ctx context.Context, in *integrations, db *sqlx.DB, log *slog
 	defer wg.Wait()
 	if jobs.Enabled() {
 		wg.Add(1)
-		go func() { defer wg.Done(); runScheduledRules(ctx, in, db, log) }()
+		go func() { defer wg.Done(); runScheduledRules(ctx, in, sessionDB, log) }()
 	}
 	return dispatcher.Run(ctx, time.Second)
 }
@@ -241,7 +241,7 @@ func runImports(ctx context.Context, in *integrations) {
 const scheduledRulesLockKey = "corelog-automation-scheduled"
 
 // runScheduledRules triggers the scheduled automation rules once a minute. Only one process runs a tick at a time.
-func runScheduledRules(ctx context.Context, in *integrations, db *sqlx.DB, log *slog.Logger) {
+func runScheduledRules(ctx context.Context, in *integrations, sessionDB *sqlx.DB, log *slog.Logger) {
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -249,7 +249,7 @@ func runScheduledRules(ctx context.Context, in *integrations, db *sqlx.DB, log *
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
-			ran, err := withAdvisoryLock(ctx, db, scheduledRulesLockKey, func(ctx context.Context) error {
+			ran, err := withAdvisoryLock(ctx, sessionDB, scheduledRulesLockKey, func(ctx context.Context) error {
 				return in.automation.Engine.RunScheduled(ctx, now.UTC())
 			})
 			if err != nil {

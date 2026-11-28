@@ -306,3 +306,7 @@ Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/
 ## Pasarela de API opcional (Traefik)
 
 `deploy/compose/gateway.yml` añade Traefik v3 como pasarela y registro de servicios de un solo nodo: los servicios se registran con etiquetas, el nginx del host sigue siendo el borde público y reenvía a `127.0.0.1:18000`. Tampoco se aplica solo. Arquitectura, etiquetas, subdominios de módulos, acceso por túnel SSH al panel y a Jaeger, despliegue y reversión: [gateway.md](gateway.md). Plantillas de nginx y su procedimiento de cambio: `deploy/vps/nginx/README.md`.
+
+## PgBouncer
+
+Desde la próxima versión las conexiones a PostgreSQL pasan por PgBouncer (modo transacción para el tráfico normal y un alias en modo sesión para los bloqueos y `LISTEN`). Configuración, variables y comprobación en [`docs/pgbouncer.md`](pgbouncer.md); la capa de compose está en `deploy/compose/pgbouncer.yml`.

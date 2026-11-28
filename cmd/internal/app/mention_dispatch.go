@@ -32,7 +32,7 @@ func (b mentionBrowser) CanBrowse(ctx context.Context, userID, projectID uuid.UU
 // startCommentMentionDispatcher delivers comment events to the mention consumer, and every event to the scheme
 // consumer, until ctx is done. The consumer
 // keeps its own cursor, so restarts resume where they stopped.
-func startCommentMentionDispatcher(ctx context.Context, cfg *config.Config, db *sqlx.DB, log *slog.Logger) error {
+func startCommentMentionDispatcher(ctx context.Context, cfg *config.Config, db, sessionDB *sqlx.DB, log *slog.Logger) error {
 	authorizer := authusecase.NewAuthorizer(authpostgres.NewRoleLookup(db)).WithSchemes(authpostgres.NewSchemeRepository(db))
 	engine := newNotificationEngine(cfg, db, authorizer)
 	consumer := notificationusecase.NewMentionConsumer(
@@ -40,7 +40,7 @@ func startCommentMentionDispatcher(ctx context.Context, cfg *config.Config, db *
 		mentionBrowser{perms: issuePermissionChecker{authorizer: authorizer}},
 		notificationpostgres.NewMentionRepository(db),
 	)
-	dispatcher, err := events.NewDispatcher(db, []events.Consumer{consumer, notificationusecase.NewSchemeConsumer(engine)}, events.Options{Logger: log})
+	dispatcher, err := events.NewDispatcher(sessionDB, []events.Consumer{consumer, notificationusecase.NewSchemeConsumer(engine)}, events.Options{Logger: log})
 	if err != nil {
 		return err
 	}

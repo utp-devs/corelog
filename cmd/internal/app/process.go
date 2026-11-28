@@ -50,6 +50,14 @@ func Run(sel Selection) error {
 		return err
 	}
 	defer func() { _ = db.Close() }() // runs last: every goroutine below has been waited for
+	// The session handle serves the advisory locks and LISTEN. Without DB_SESSION_* it is the same handle.
+	sessionDB, err := database.OpenSession(cfg.Database, db)
+	if err != nil {
+		return err
+	}
+	if sessionDB != db {
+		defer func() { _ = sessionDB.Close() }()
+	}
 	log.Info("connected to database", "driver", "postgresql")
 
 	// Tracing and metrics are off unless TELEMETRY_ENABLED=true. The exporter is flushed before the database closes.
@@ -86,7 +94,7 @@ func Run(sel Selection) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log.Info("starting runtimes")
-	waitRuntimes := startRuntimes(ctx, sel.Names, runtimeDeps{cfg: cfg, db: db, log: log, app: a})
+	waitRuntimes := startRuntimes(ctx, sel.Names, runtimeDeps{cfg: cfg, db: db, sessionDB: sessionDB, log: log, app: a})
 
 	var stopping atomic.Bool
 	var srv *http.Server

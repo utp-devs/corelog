@@ -67,7 +67,9 @@ func newSchemeConsumer(cfg *config.Config, db *sqlx.DB) *notificationusecase.Sch
 type jobDeps struct {
 	Cfg *config.Config
 	DB  *sqlx.DB
-	Log *slog.Logger
+	// SessionDB is the handle of the advisory locks (see database.OpenSession). Nil means DB.
+	SessionDB *sqlx.DB
+	Log       *slog.Logger
 }
 
 // jobRegistrar adds jobs to the scheduler before it starts. Other modules register theirs from an init function
@@ -164,7 +166,7 @@ func registerRetentionJobs(s *jobs.Scheduler, d jobDeps, clk clock.Clock) {
 		DryRun:                 cfg.DryRun,
 		AttachmentsDir:         attachmentsDir,
 		DeleteOrphans:          cfg.DeleteOrphans,
-	})
+	}).WithLockDB(d.SessionDB)
 	lifecycleJob := func(name string, run func(ctx context.Context) (retention.Report, error)) func(ctx context.Context) error {
 		return func(ctx context.Context) error {
 			rep, err := run(ctx)

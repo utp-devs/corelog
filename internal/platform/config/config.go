@@ -46,6 +46,13 @@ type DatabaseConfig struct {
 	MaxOpenConns    int           `env:"DB_MAX_OPEN_CONNS" envDefault:"25"`
 	MaxIdleConns    int           `env:"DB_MAX_IDLE_CONNS" envDefault:"25"`
 	ConnMaxLifetime time.Duration `env:"DB_CONN_MAX_LIFETIME" envDefault:"5m"`
+	// SessionHost, SessionPort and SessionName (DB_SESSION_*) address the database for work that needs one
+	// PostgreSQL session: advisory locks and LISTEN. Each falls back to the DB_* value when empty.
+	SessionHost string `env:"DB_SESSION_HOST"`
+	SessionPort string `env:"DB_SESSION_PORT"`
+	SessionName string `env:"DB_SESSION_NAME"`
+	// Pooler (DB_POOLER) is "none" (direct connection, default) or "pgbouncer" (transaction pooling).
+	Pooler string `env:"DB_POOLER" envDefault:"none"`
 }
 
 func (d DatabaseConfig) DSN() string {
@@ -83,6 +90,11 @@ func Load() (*Config, error) {
 	}
 
 	if err := cfg.Retention.Validate(); err != nil {
+		return nil, err
+	}
+
+	cfg.Database.applyPoolerDefaults()
+	if err := cfg.Database.validateDatabase(); err != nil {
 		return nil, err
 	}
 
