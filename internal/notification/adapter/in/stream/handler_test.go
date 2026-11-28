@@ -97,7 +97,9 @@ type env struct {
 	mu     sync.Mutex
 }
 
-func newEnv(t *testing.T, hubOpts sse.Options, cfg func(*Options)) *env {
+// newEnv starts the stream server. serverConfig functions adjust the *http.Server before it starts serving: changing it
+// afterwards races with the accept loop.
+func newEnv(t *testing.T, hubOpts sse.Options, cfg func(*Options), serverConfig ...func(*http.Server)) *env {
 	t.Helper()
 	e := &env{t: t, hub: sse.NewHub(hubOpts), reader: &fakeReader{}, ticks: newTicks(), revoke: map[uuid.UUID]bool{}}
 	appmw.SetSessionValidator(func(_ context.Context, sid, _ uuid.UUID) error {
@@ -129,7 +131,11 @@ func newEnv(t *testing.T, hubOpts sse.Options, cfg func(*Options)) *env {
 		r.Use(appmw.Authenticate(secret))
 		r.Get("/stream", h.ServeHTTP)
 	})
-	e.srv = httptest.NewServer(r)
+	e.srv = httptest.NewUnstartedServer(r)
+	for _, apply := range serverConfig {
+		apply(e.srv.Config)
+	}
+	e.srv.Start()
 	t.Cleanup(e.srv.Close)
 	t.Cleanup(e.hub.Close)
 	return e
@@ -449,9 +455,10 @@ func TestStreamEndsOnShutdown(t *testing.T) {
 }
 
 func TestStreamSurvivesServerTimeouts(t *testing.T) {
-	e := newEnv(t, sse.Options{}, nil)
-	e.srv.Config.WriteTimeout = 200 * time.Millisecond
-	e.srv.Config.ReadTimeout = 200 * time.Millisecond
+	e := newEnv(t, sse.Options{}, nil, func(srv *http.Server) {
+		srv.WriteTimeout = 200 * time.Millisecond
+		srv.ReadTimeout = 200 * time.Millisecond
+	})
 	user := uuid.New()
 	c := e.open(user, uuid.New(), "")
 	time.Sleep(700 * time.Millisecond) // longer than both timeouts
