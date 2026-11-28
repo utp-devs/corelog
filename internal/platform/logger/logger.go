@@ -20,7 +20,7 @@ func New(env string) *slog.Logger {
 		handler = slog.NewJSONHandler(os.Stdout, opts)
 	}
 
-	logger := slog.New(handler)
+	logger := slog.New(NewTraceHandler(handler))
 	slog.SetDefault(logger)
 	return logger
 }

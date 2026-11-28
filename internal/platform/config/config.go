@@ -17,6 +17,8 @@ type Config struct {
 	Mail     MailConfig
 	// Retention drives the data lifecycle jobs.
 	Retention RetentionConfig
+	// Telemetry drives OpenTelemetry traces and metrics (off by default).
+	Telemetry TelemetryConfig
 }
 
 type ServerConfig struct {
@@ -74,6 +76,10 @@ func Load() (*Config, error) {
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
 		return nil, fmt.Errorf("config: parse: %w", err)
+	}
+
+	if err := cfg.Telemetry.Validate(); err != nil {
+		return nil, err
 	}
 
 	if err := cfg.Retention.Validate(); err != nil {
