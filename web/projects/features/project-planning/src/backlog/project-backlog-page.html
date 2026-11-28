@@ -1,0 +1,214 @@
+@if (accessVariant(); as variant) {
+  <app-page-container variant="fluid" pageName="backlog">
+    <div class="project-backlog">
+      <app-error-page [variant]="variant" [framed]="true" />
+    </div>
+  </app-page-container>
+} @else {
+  <app-page-container variant="fluid" pageName="backlog" [ready]="ready()" [fill]="true">
+    <div class="project-backlog">
+      <app-page-header
+        title="Backlog"
+        subtitle="Planifica el trabajo: ordena las incidencias, arrástralas a un sprint y empieza a trabajar."
+      >
+        <div appPageHeaderActions class="project-backlog__actions">
+          @if (canManage()) {
+            <p-button
+              label="Crear sprint"
+              icon="pi pi-plus"
+              data-testid="create-sprint"
+              (onClick)="openCreateSprint()"
+            />
+          }
+        </div>
+      </app-page-header>
+      <app-archived-notice />
+      <p class="project-backlog__live" role="status" aria-live="polite">
+        {{ store.announcement() }}
+      </p>
+
+      @if (failed()) {
+        <app-error-state [message]="loadErrorMessage" [canRetry]="true" (retry)="retry()" />
+      } @else if (view()) {
+        @if (store.changeError(); as message) {
+          <div class="project-backlog__alert" role="alert">
+            <p-message severity="warn" [closable]="true" (onClose)="store.clearError()">{{
+              message
+            }}</p-message>
+          </div>
+        }
+
+        <div class="project-backlog__filters" role="search" aria-label="Filtrar el backlog">
+          <app-search-input
+            class="project-backlog__search"
+            placeholder="Buscar por texto o clave"
+            ariaLabel="Buscar en el backlog"
+            [debounceMs]="250"
+            [value]="store.search()"
+            (valueChange)="store.setSearch($event)"
+          />
+          @if (store.epicFilter(); as epicId) {
+            <button
+              type="button"
+              class="project-backlog__epic-chip"
+              data-testid="epic-filter-clear"
+              (click)="store.setEpicFilter(epicId)"
+            >
+              Épica filtrada
+              <i class="pi pi-times" aria-hidden="true"></i>
+              <span class="project-backlog__sr">Quitar el filtro de épica</span>
+            </button>
+          }
+          @if (store.selectedIds().length > 1) {
+            <span class="project-backlog__selection" data-testid="selection-count">
+              {{ store.selectedIds().length }} seleccionadas
+              <button type="button" class="project-backlog__link" (click)="store.clearSelection()">
+                Limpiar
+              </button>
+            </span>
+          }
+          @if (!isWide()) {
+            <button
+              type="button"
+              class="project-backlog__link"
+              [attr.aria-expanded]="epicsOpen()"
+              (click)="epicsOpen.set(!epicsOpen())"
+            >
+              {{ epicsOpen() ? 'Ocultar épicas' : 'Mostrar épicas' }}
+            </button>
+          }
+        </div>
+
+        <div
+          class="project-backlog__layout"
+          [class.project-backlog__layout--panel]="isWide() && inspected()"
+        >
+          @if (isWide() || epicsOpen()) {
+            <aside class="project-backlog__epics" aria-label="Épicas" data-testid="epics-panel">
+              <h2 class="project-backlog__epics-title">Épicas</h2>
+              @for (epic of epics(); track epic.id) {
+                <button
+                  type="button"
+                  class="project-backlog__epic"
+                  [class.project-backlog__epic--on]="store.epicFilter() === epic.id"
+                  [attr.aria-pressed]="store.epicFilter() === epic.id"
+                  [attr.data-testid]="'epic-' + epic.key"
+                  (click)="store.setEpicFilter(epic.id)"
+                >
+                  <span class="project-backlog__epic-name">{{ epic.summary }}</span>
+                  <span class="project-backlog__epic-meta"
+                    >{{ epic.key }} · {{ epic.done }}/{{ epic.total }}</span
+                  >
+                  <app-progress-bar
+                    [value]="epic.progress * 100"
+                    [label]="'Avance de ' + epic.summary"
+                    tone="success"
+                  />
+                </button>
+              } @empty {
+                <p class="project-backlog__epics-empty">Todavía no hay épicas en este proyecto.</p>
+              }
+            </aside>
+          }
+
+          <div class="project-backlog__sections" cdkDropListGroup>
+            @for (section of sections(); track section.sprint?.id ?? 'backlog') {
+              <app-backlog-section
+                class="project-backlog__section"
+                [class.project-backlog__section--grow]="section.kind === 'backlog'"
+                [section]="section"
+                [selectedIds]="store.selectedIds()"
+                [orderedIds]="orderedIds()"
+                [destinations]="destinations()"
+                [canMove]="canMove()"
+                [canManage]="canManage()"
+                [readOnly]="archived()"
+                [hasActive]="hasActive()"
+                (selectRequested)="onSelect($event)"
+                (rankRequested)="onRank($event)"
+                (startRequested)="openStartSprint(section)"
+                (completeRequested)="openComplete(section)"
+                (editRequested)="section.sprint && openEditSprint(section.sprint)"
+                (deleteRequested)="deleteTarget.set(section.sprint)"
+                (pointsChanged)="onPoints($event)"
+                (createRequested)="onCreateIssue($event, section)"
+              />
+            }
+            @if (totalIssues() === 0 && sections().length <= 1) {
+              <app-empty-state
+                image="empty-issues"
+                title="Todavía no hay incidencias"
+                description="Crea la primera desde el backlog y planifícala en un sprint."
+              />
+            }
+            @if (view()?.truncated) {
+              <p class="project-backlog__note">
+                Se muestran las primeras 3000 incidencias. Usa la búsqueda para acotar.
+              </p>
+            }
+          </div>
+
+          @if (isWide() && inspected(); as issue) {
+            <aside class="project-backlog__panel" aria-label="Detalle de la incidencia">
+              <app-backlog-issue-panel [issue]="issue" (closed)="store.clearSelection()" />
+            </aside>
+          }
+        </div>
+
+        @if (!isWide()) {
+          <app-side-panel
+            heading="Incidencia"
+            [open]="inspected() !== null"
+            (closeRequested)="store.clearSelection()"
+          >
+            @if (inspected(); as issue) {
+              <app-backlog-issue-panel [issue]="issue" (closed)="store.clearSelection()" />
+            }
+          </app-side-panel>
+        }
+      } @else {
+        <div class="project-backlog__skeleton" aria-busy="true" aria-label="Cargando backlog">
+          @for (index of skeletonRows; track index) {
+            <p-skeleton height="3rem" />
+          }
+        </div>
+      }
+    </div>
+
+    <app-sprint-dialog
+      [open]="sprintDialogOpen()"
+      [mode]="sprintDialogMode()"
+      [sprint]="dialogSprint()"
+      [issueCount]="dialogIssueCount()"
+      [suggestedName]="suggestedName()"
+      [busy]="sprintBusy()"
+      [error]="sprintError()"
+      (submitted)="submitSprint($event)"
+      (closeRequested)="sprintDialogOpen.set(false)"
+    />
+
+    <app-complete-sprint-dialog
+      [open]="completeOpen()"
+      [sprint]="completeSprintTarget()"
+      [summary]="completeSummary()"
+      [plannedSprints]="plannedForComplete()"
+      [busy]="completeBusy()"
+      [error]="completeError()"
+      (confirmed)="confirmComplete($event)"
+      (closeRequested)="completeOpen.set(false)"
+    />
+
+    <app-confirm-modal
+      [open]="deleteTarget() !== null"
+      title="Eliminar sprint"
+      [description]="
+        'Se elimina «' + deleteTarget()?.name + '». Sus incidencias vuelven al backlog.'
+      "
+      confirmText="Eliminar sprint"
+      [danger]="true"
+      [loading]="deleteBusy()"
+      (confirmed)="confirmDelete()"
+      (cancelled)="deleteTarget.set(null)"
+    />
+  </app-page-container>
+}

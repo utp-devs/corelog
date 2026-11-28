@@ -1,0 +1,95 @@
+@use '../../styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.field-row {
+  @include m.flex-column(1);
+  min-width: 0;
+
+  &__label-column {
+    min-width: 0;
+  }
+
+  &__label {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: var(--cl-font-body);
+    font-weight: var(--cl-weight-semibold);
+    line-height: var(--cl-lh-tight);
+    color: var(--cl-text);
+  }
+
+  &__required {
+    margin-left: var(--cl-space-1);
+    color: var(--cl-danger-text);
+  }
+
+  &__optional {
+    margin-left: var(--cl-space-1);
+    font-size: var(--cl-font-small);
+    font-weight: var(--cl-weight-regular);
+    color: var(--cl-text-subtle);
+  }
+
+  &__sr {
+    @include m.visually-hidden;
+  }
+
+  &__control-column {
+    @include m.flex-column(1);
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__messages:empty {
+    display: none;
+  }
+
+  &__text {
+    @include m.flex-row(1, flex-start);
+    margin: 0;
+    font-size: var(--cl-font-small);
+    line-height: var(--cl-lh-tight);
+    color: var(--cl-text-subtle);
+
+    &--error {
+      color: var(--cl-danger-text);
+    }
+  }
+
+  &__icon {
+    flex: none;
+    font-size: var(--cl-font-small);
+    line-height: var(--cl-lh-tight);
+  }
+
+  // Detail panels: label beside the control.
+  &--inline {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--cl-space-3);
+
+    .field-row__label-column {
+      flex: 0 0 8rem;
+      max-width: 40%;
+      padding-top: var(--cl-space-2);
+    }
+  }
+
+  // Narrow screens: the label goes above the control instead of squeezing it.
+  @include m.respond-down(768px) {
+    &--inline {
+      flex-direction: column;
+      gap: var(--cl-space-1);
+
+      .field-row__label-column {
+        flex: 0 0 auto;
+        max-width: 100%;
+        padding-top: 0;
+      }
+    }
+  }
+}

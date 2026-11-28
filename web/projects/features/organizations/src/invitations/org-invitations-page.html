@@ -1,0 +1,153 @@
+@if (org() && !canManage()) {
+  <app-page-container variant="wide" pageName="org-invitations" [ready]="true">
+    <app-page-header banner="settings" title="Invitaciones" [subtitle]="subtitle()" />
+    <p-message severity="info" [closable]="false" class="org-invitations-page__banner">
+      <span class="org-invitations-page__alert">
+        <strong>Solo lectura</strong>
+        <span
+          >Solo los propietarios y administradores pueden invitar personas y gestionar las
+          invitaciones.</span
+        >
+      </span>
+    </p-message>
+    <app-empty-state
+      title="No tienes permiso para ver esto"
+      description="Pide acceso a un administrador de la organización."
+    />
+  </app-page-container>
+} @else {
+  <app-page-container variant="wide" pageName="org-invitations" [ready]="!loading()" [fill]="true">
+    <app-page-header banner="settings" title="Invitaciones" [subtitle]="subtitle()" />
+
+    <app-section
+      title="Invitar personas"
+      [description]="
+        'Escribe los correos y pulsa Enter o coma para añadirlos. Hasta ' +
+        maxInvitations +
+        ' por envío.'
+      "
+    >
+      <form
+        aria-label="Invitar personas"
+        novalidate
+        class="org-invitations-page__form"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+      >
+        <app-field-row
+          #emailsRow
+          label="Correos electrónicos"
+          [required]="true"
+          [error]="emailsError()"
+          [helper]="emailsHelper()"
+        >
+          <app-invite-emails-input
+            formControlName="emails"
+            [inputId]="emailsRow.controlId"
+            [invalid]="emailsRow.invalid()"
+            [describedBy]="emailsRow.describedBy()"
+          />
+        </app-field-row>
+        <app-field-row #roleRow label="Rol para todos" [required]="true">
+          <app-select-field
+            class="org-invitations-page__role"
+            formControlName="role"
+            filter="off"
+            [inputId]="roleRow.controlId"
+            [ariaLabelledBy]="roleRow.labelId"
+            [options]="roleOptions()"
+          />
+        </app-field-row>
+        @if (submitError(); as message) {
+          <div role="alert">
+            <p-message severity="error" [closable]="false">{{ message }}</p-message>
+          </div>
+        }
+        <div class="org-invitations-page__actions">
+          <p-button
+            label="Enviar invitaciones"
+            type="submit"
+            [loading]="busy()"
+            [disabled]="!canManage()"
+          />
+        </div>
+      </form>
+    </app-section>
+
+    @if (created().length > 0) {
+      <app-invite-links-panel [invitations]="created()" (dismissed)="dismissLinks()" />
+    }
+
+    <div class="org-invitations-page__scope" role="group" aria-label="Mostrar invitaciones">
+      <p-selectbutton
+        [options]="scopeOptions"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="scope()"
+        (ngModelChange)="onScope($event)"
+      />
+    </div>
+
+    <app-data-table
+      tableKey="org-invitations"
+      [fill]="true"
+      [columns]="columns"
+      [data]="orgId() ? invitations() : []"
+      rowKey="id"
+      [loading]="loading()"
+      [error]="error()"
+      (retry)="load()"
+      [emptyState]="emptyTpl"
+      [rowActions]="rowActionsFor"
+      [mobileRender]="mobileTpl"
+    >
+      <ng-template appDataTableCell="email" let-row>
+        <span class="org-invitations-page__email">{{ row.email }}</span>
+      </ng-template>
+      <ng-template appDataTableCell="role" let-row>
+        <app-lozenge tone="neutral">{{ roleLabel(row.role) }}</app-lozenge>
+      </ng-template>
+      <ng-template appDataTableCell="status" let-row>
+        <app-lozenge [tone]="statusTone(row.status)">{{ statusLabel(row.status) }}</app-lozenge>
+      </ng-template>
+      <ng-template appDataTableCell="expiresAt" let-row>
+        {{ row.status === 'pending' ? formatDate(row.expiresAt) : '—' }}
+      </ng-template>
+      <ng-template appDataTableCell="invitedBy" let-row>
+        {{ invitedByName(row.invitedBy) }}
+      </ng-template>
+    </app-data-table>
+
+    <ng-template #mobileTpl let-row>
+      <div class="org-invitations-page__card">
+        <span class="org-invitations-page__email">{{ row.email }}</span>
+        <app-lozenge [tone]="statusTone(row.status)">{{ statusLabel(row.status) }}</app-lozenge>
+        <span class="org-invitations-page__muted">{{ roleLabel(row.role) }}</span>
+      </div>
+    </ng-template>
+
+    <ng-template #emptyTpl>
+      <app-empty-state
+        [title]="
+          scope() === 'pending' ? 'No hay invitaciones pendientes' : 'Aún no has invitado a nadie'
+        "
+        description="Invita a alguien con el formulario de arriba: aquí verás su estado."
+      />
+    </ng-template>
+  </app-page-container>
+
+  <app-confirm-modal
+    [open]="revoking() !== null"
+    title="¿Revocar la invitación?"
+    [description]="
+      revoking()
+        ? 'El enlace enviado a ' + revoking()!.email + ' dejará de funcionar de inmediato.'
+        : undefined
+    "
+    confirmText="Revocar"
+    [danger]="true"
+    [loading]="busy()"
+    (confirmed)="revoke()"
+    (cancelled)="revoking.set(null)"
+  />
+}

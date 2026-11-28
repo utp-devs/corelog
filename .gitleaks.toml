@@ -1,0 +1,17 @@
+title = "CoreLog gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# Tests and e2e specs use throwaway passwords and tokens (for example registration and login fixtures).
+# Only the generic heuristic is relaxed there: every other rule (cloud keys, private keys, tokens of known
+# providers) still applies to every file, tests included.
+[[allowlists]]
+description = "Test fixtures use throwaway credentials"
+targetRules = ["generic-api-key"]
+paths = [
+  '''_test\.go$''',
+  '''\.spec\.ts$''',
+  '''\.test\.tsx?$''',
+  '''^(web|ui)/e2e/''',
+]

@@ -1,0 +1,40 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.general-section {
+  // Photo card beside the personal data card (one column when the screen is narrow); both cards
+  // grow to the bottom of the page.
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--cl-dialog-w-sm), 100%), 1fr));
+  gap: var(--cl-space-6);
+  align-items: stretch;
+  min-width: 0;
+
+  &__identity {
+    @include m.flex-column(1);
+    min-width: 0;
+  }
+
+  &__name {
+    font-size: var(--cl-font-body-strong);
+    font-weight: var(--cl-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  &__email {
+    color: var(--cl-text-subtle);
+    overflow-wrap: anywhere;
+  }
+
+  &__tags {
+    @include m.cluster(2);
+    margin-block-start: var(--cl-space-2);
+  }
+}

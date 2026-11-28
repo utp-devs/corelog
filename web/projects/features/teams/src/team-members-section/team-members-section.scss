@@ -1,0 +1,37 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.team-members-section {
+  &__add {
+    @include m.cluster(3, flex-start);
+    margin-bottom: var(--cl-space-4);
+  }
+
+  &__picker {
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
+
+  &__new-role {
+    flex: 0 0 11rem;
+    max-width: 100%;
+  }
+
+  &__role {
+    width: 11rem;
+    max-width: 100%;
+  }
+
+  &__card {
+    @include m.flex-column(3);
+    min-width: 0;
+  }
+
+  &__card-actions {
+    @include m.cluster(2);
+  }
+}

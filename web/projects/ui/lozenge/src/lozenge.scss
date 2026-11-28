@@ -1,0 +1,56 @@
+:host {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+/* One semantic palette: neutral, info, success, warning, danger and discovery. */
+.lozenge {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0 var(--cl-space-2);
+  border-radius: var(--cl-radius-sm);
+  font-size: var(--cl-font-small);
+  font-weight: var(--cl-weight-semibold);
+  line-height: var(--cl-lh-tight);
+  /* A label never wraps or breaks inside a word: it is cut with an ellipsis when the box is too narrow. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: keep-all;
+
+  &--todo,
+  &--neutral {
+    background: var(--cl-cat-todo-bg);
+    color: var(--cl-cat-todo-text);
+  }
+
+  &--progress,
+  &--info {
+    background: var(--cl-cat-progress-bg);
+    color: var(--cl-cat-progress-text);
+  }
+
+  &--done,
+  &--success {
+    background: var(--cl-success-bg);
+    color: var(--cl-success-text);
+  }
+
+  &--warning {
+    background: var(--cl-warning-bg);
+    color: var(--cl-warning-text);
+  }
+
+  &--danger {
+    background: var(--cl-danger-bg);
+    color: var(--cl-danger-text);
+  }
+
+  &--discovery {
+    background: var(--cl-type-epic-bg);
+    color: var(--cl-type-epic-text);
+  }
+}

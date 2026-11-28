@@ -1,0 +1,112 @@
+<div id="org-danger" class="org-danger-zone">
+  <app-section
+    title="Zona de peligro"
+    description="Estas acciones afectan a toda la organización."
+    ariaLabel="Zona de peligro"
+    [flush]="true"
+  >
+    <ul class="org-danger-zone__list">
+      <li class="org-danger-zone__row">
+        <div class="org-danger-zone__copy">
+          <strong class="org-danger-zone__title">Salir de la organización</strong>
+          <p class="org-danger-zone__hint">
+            Perderás el acceso a sus proyectos y equipos. No puedes salir si eres el último
+            propietario.
+          </p>
+        </div>
+        <p-button
+          label="Salir de la organización"
+          severity="danger"
+          [outlined]="true"
+          type="button"
+          (onClick)="leaveOpen.set(true)"
+        />
+      </li>
+
+      @if (isOwner()) {
+        <li class="org-danger-zone__row">
+          <div class="org-danger-zone__copy">
+            <strong class="org-danger-zone__title">Transferir la propiedad</strong>
+            <p class="org-danger-zone__hint">
+              El miembro elegido pasa a ser propietario y tú pasas a ser administrador.
+            </p>
+            <app-select-field
+              class="org-danger-zone__select"
+              ariaLabel="Nuevo propietario"
+              placeholder="Elige un miembro"
+              emptyMessage="No hay otros miembros"
+              [options]="transferOptions()"
+              [ngModel]="transferTarget()"
+              (ngModelChange)="transferTarget.set($event)"
+            />
+          </div>
+          <p-button
+            label="Transferir propiedad"
+            severity="danger"
+            [outlined]="true"
+            type="button"
+            [disabled]="!selectedTarget() || busy()"
+            (onClick)="transferOpen.set(true)"
+          />
+        </li>
+        <li class="org-danger-zone__row">
+          <div class="org-danger-zone__copy">
+            <strong class="org-danger-zone__title">Eliminar la organización</strong>
+            <p class="org-danger-zone__hint">
+              Los proyectos, equipos e incidencias dejan de estar disponibles. El identificador
+              queda reservado.
+            </p>
+          </div>
+          <p-button
+            label="Eliminar organización"
+            severity="danger"
+            type="button"
+            (onClick)="deleteOpen.set(true)"
+          />
+        </li>
+      } @else {
+        <li class="org-danger-zone__row">
+          <p class="org-danger-zone__hint">
+            Solo el propietario puede transferir la propiedad o eliminar la organización.
+          </p>
+        </li>
+      }
+    </ul>
+  </app-section>
+
+  <app-confirm-modal
+    [open]="leaveOpen()"
+    title="¿Salir de la organización?"
+    [description]="'Perderás el acceso a ' + org().name + '.'"
+    confirmText="Salir"
+    [danger]="true"
+    [loading]="busy()"
+    (confirmed)="leave()"
+    (cancelled)="leaveOpen.set(false)"
+  />
+
+  <app-confirm-danger-modal
+    [open]="transferOpen()"
+    title="Transferir la propiedad"
+    [description]="
+      selectedTarget()
+        ? selectedTarget()!.name + ' será el nuevo propietario y tú pasarás a ser administrador.'
+        : undefined
+    "
+    [confirmation]="selectedTarget()?.email ?? ''"
+    confirmText="Transferir"
+    [loading]="busy()"
+    (confirmed)="transfer()"
+    (cancelled)="transferOpen.set(false)"
+  />
+
+  <app-confirm-danger-modal
+    [open]="deleteOpen()"
+    title="Eliminar la organización"
+    description="Esta acción no se puede deshacer. Escribe el identificador de la organización para confirmar."
+    [confirmation]="org().slug"
+    [loading]="busy()"
+    (confirmed)="remove()"
+    (cancelled)="deleteOpen.set(false)"
+  />
+</div>

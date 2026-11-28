@@ -1,0 +1,83 @@
+@use '../../../../ui/styles/mixins' as m;
+
+.project-sprints {
+  @include m.flex-column(5);
+  min-width: 0;
+
+  &__empty {
+    @include m.flex-row(0, center, center);
+    flex: 1 1 auto;
+    min-height: 50vh;
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+  }
+
+  &__group {
+    @include m.flex-column(2);
+  }
+
+  &__group-title {
+    margin: 0;
+    font-size: var(--cl-font-h3);
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  &__list {
+    @include m.flex-column(2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    @include m.flex-row(4, center, space-between);
+    flex-wrap: wrap;
+    padding: var(--cl-space-3) var(--cl-space-4);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+  }
+
+  &__main {
+    @include m.flex-column(1);
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  &__line {
+    @include m.cluster(2);
+  }
+
+  &__name {
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  &__meta,
+  &__goal {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+
+  &__links {
+    @include m.cluster(3);
+  }
+
+  &__link {
+    @include m.flex-row(0, center, center);
+    min-height: var(--cl-control-h-md);
+    color: var(--cl-brand);
+    font-weight: var(--cl-weight-semibold);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+  }
+}

@@ -1,0 +1,7 @@
+# Paths trufflehog does not scan. Tests and e2e specs contain deliberate example credentials (for example a URL with
+# user:pass to prove that webhook targets with embedded credentials are refused). Gitleaks still scans these files
+# with every rule except its generic heuristic.
+_test\.go$
+\.spec\.ts$
+\.test\.tsx?$
+^(web|ui)/e2e/

@@ -45,10 +45,15 @@ type issueRow struct {
 
 func (r *DashboardReader) Summary(ctx context.Context, userID uuid.UUID, now time.Time) (port.Summary, error) {
 	summary := port.Summary{AssignedByStatus: map[string]int{}}
+	// due_date is a calendar date. An issue is overdue only after its due day has ended (UTC), so the
+	// comparison is against the current UTC date, not the current instant.
+	today := now.UTC().Format("2006-01-02")
 
 	var byStatus []statusCount
 	if err := r.db.SelectContext(ctx, &byStatus, `
-		SELECT status, COUNT(*) AS count FROM issues WHERE assignee_id = $1 GROUP BY status`, userID); err != nil {
+		SELECT i.status, COUNT(*) AS count FROM issues i
+		JOIN projects p ON p.id = i.project_id AND p.deleted_at IS NULL
+		WHERE i.assignee_id = $1 AND i.deleted_at IS NULL GROUP BY i.status`, userID); err != nil {
 		return summary, apperror.Wrap(apperror.KindInternal, "failed to count assigned issues", err)
 	}
 	for _, item := range byStatus {
@@ -59,12 +64,16 @@ func (r *DashboardReader) Summary(ctx context.Context, userID uuid.UUID, now tim
 	}
 
 	if err := r.db.GetContext(ctx, &summary.Overdue, `
-		SELECT COUNT(*) FROM issues WHERE assignee_id = $1 AND status <> 'closed' AND due_date < $2`, userID, now); err != nil {
+		SELECT COUNT(*) FROM issues i
+		JOIN projects p ON p.id = i.project_id AND p.deleted_at IS NULL
+		WHERE i.assignee_id = $1 AND i.status <> 'closed' AND i.deleted_at IS NULL AND i.due_date < $2::date`, userID, today); err != nil {
 		return summary, apperror.Wrap(apperror.KindInternal, "failed to count overdue issues", err)
 	}
 
 	if err := r.db.GetContext(ctx, &summary.ProjectCount, `
-		SELECT COUNT(*) FROM project_members WHERE user_id = $1`, userID); err != nil {
+		SELECT COUNT(*) FROM project_members pm
+		JOIN projects p ON p.id = pm.project_id AND p.deleted_at IS NULL
+		WHERE pm.user_id = $1`, userID); err != nil {
 		return summary, apperror.Wrap(apperror.KindInternal, "failed to count projects", err)
 	}
 
@@ -72,9 +81,9 @@ func (r *DashboardReader) Summary(ctx context.Context, userID uuid.UUID, now tim
 	if err := r.db.SelectContext(ctx, &sprints, `
 		SELECT s.id, s.name, p.key AS project_key, s.end_date
 		FROM sprints s
-		JOIN projects p ON p.id = s.project_id
+		JOIN projects p ON p.id = s.project_id AND p.deleted_at IS NULL
 		JOIN project_members pm ON pm.project_id = s.project_id AND pm.user_id = $1
-		WHERE s.status = 'active'
+		WHERE s.status = 'active' AND s.deleted_at IS NULL
 		ORDER BY s.end_date ASC NULLS LAST, s.id
 		LIMIT 10`, userID); err != nil {
 		return summary, apperror.Wrap(apperror.KindInternal, "failed to list active sprints", err)
@@ -85,10 +94,10 @@ func (r *DashboardReader) Summary(ctx context.Context, userID uuid.UUID, now tim
 
 	var issues []issueRow
 	if err := r.db.SelectContext(ctx, &issues, `
-		SELECT i.id, i.title, i.status, i.priority, p.key AS project_key, i.due_date
+		SELECT i.id, i.summary AS title, i.status, i.priority, p.key AS project_key, i.due_date
 		FROM issues i
-		JOIN projects p ON p.id = i.project_id
-		WHERE i.assignee_id = $1 AND i.status <> 'closed'
+		JOIN projects p ON p.id = i.project_id AND p.deleted_at IS NULL
+		WHERE i.assignee_id = $1 AND i.status <> 'closed' AND i.deleted_at IS NULL
 		ORDER BY i.due_date ASC NULLS LAST, i.updated_at DESC
 		LIMIT 5`, userID); err != nil {
 		return summary, apperror.Wrap(apperror.KindInternal, "failed to list recent issues", err)

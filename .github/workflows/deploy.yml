@@ -47,11 +47,11 @@ jobs:
       - name: Build & push UI
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
-          file: docker/Dockerfile.ui
+          context: web
+          file: web/Dockerfile
           push: true
           build-args: |
-            VITE_API_BASE_URL=${{ vars.VITE_API_BASE_URL }}
+            BUILD_CONFIGURATION=${{ vars.WEB_BUILD_CONFIGURATION || 'production' }}
           tags: |
             ${{ env.IMAGE_UI }}:${{ github.sha }}
             ${{ env.IMAGE_UI }}:latest
@@ -60,6 +60,9 @@ jobs:
 
   deploy:
     needs: build-and-push
+    # Images are always built and published, but the server is only touched on a manual run or when the
+    # repository variable AUTO_DEPLOY is "true". Set it once the production database upgrade has been verified.
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -85,6 +88,16 @@ jobs:
           scp deploy/docker-compose.prod.yml vps:/opt/corelog/docker-compose.yml
           scp -r migrations/postgres vps:/opt/corelog/migrations/
 
+      - name: Back up the database before migrating
+        # Skipped silently on the very first deploy (no database container yet).
+        run: |
+          ssh vps 'cd /opt/corelog && mkdir -p backups && if docker compose ps --status running db | grep -q db; then
+            docker compose exec -T db sh -c "pg_dump -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\"" | gzip > backups/pre-deploy-$(date +%Y%m%d-%H%M%S).sql.gz
+            ls -1t backups/pre-deploy-*.sql.gz | tail -n +6 | xargs -r rm --
+          else
+            echo "no running database, skipping backup"
+          fi'
+
       - name: Deploy containers
         env:
           GHCR_USER: ${{ github.actor }}
@@ -100,9 +113,9 @@ jobs:
           # Checked from inside the VPS: the public endpoint is geo-restricted
           # and GitHub-hosted runners are outside the allowed country.
           for i in 1 2 3 4 5 6; do
-            code=$(ssh vps "curl -s -o /dev/null -w \"%{http_code}\" http://127.0.0.1:18080/" || true)
-            echo "api -> $code"
-            if [ "$code" != "000" ] && [ "$code" != "502" ]; then exit 0; fi
+            code=$(ssh vps "curl -s -o /dev/null -w \"%{http_code}\" http://127.0.0.1:18080/health" || true)
+            echo "api /health -> $code"
+            if [ "$code" = "200" ]; then exit 0; fi
             sleep 10
           done
           echo "API did not respond after deployment"; exit 1

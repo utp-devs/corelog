@@ -1,0 +1,25 @@
+@use '../../styles/mixins' as m;
+
+.confirm-danger-modal {
+  &__text {
+    margin: 0;
+    color: var(--cl-text);
+    line-height: var(--cl-lh-body);
+    overflow-wrap: anywhere;
+  }
+
+  &__field {
+    @include m.flex-column(1);
+    margin-top: var(--cl-space-4);
+  }
+
+  &__label {
+    color: var(--cl-text);
+    font-size: var(--cl-font-body);
+    overflow-wrap: anywhere;
+  }
+
+  &__input {
+    width: 100%;
+  }
+}

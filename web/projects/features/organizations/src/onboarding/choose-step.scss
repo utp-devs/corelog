@@ -1,0 +1,64 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+}
+
+.choose-step {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cl-space-4);
+
+  &__choice {
+    @include m.flex-column(3);
+    padding: var(--cl-space-6);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+
+    // Roomy cards on tall windows, so the wizard fills the screen instead of floating in it.
+    @include m.respond-up(768px) {
+      min-height: min(60dvh, 46rem);
+    }
+  }
+
+  &__icon {
+    @include m.flex-row(0, center, center);
+    width: var(--cl-space-10);
+    height: var(--cl-space-10);
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-brand-subtle);
+    color: var(--cl-brand);
+    font-size: var(--cl-font-body-strong);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--cl-font-h3);
+    font-weight: 700;
+    color: var(--cl-text);
+  }
+
+  &__text {
+    margin: 0;
+    color: var(--cl-text-subtle);
+  }
+
+  // The action sits at the bottom so both cards line up.
+  &__actions {
+    margin-top: auto;
+  }
+
+  &__form {
+    @include m.flex-column(3);
+    margin-top: auto;
+  }
+
+  @include m.respond-down(768px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    &__choice {
+      padding: var(--cl-space-4);
+    }
+  }
+}

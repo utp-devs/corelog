@@ -1,0 +1,290 @@
+@use '../../styles/mixins' as m;
+@use '../../field-row/src/control' as c;
+
+// The Markdown is inserted as DOM nodes by the component (no Angular attributes on them), and the component
+// uses ViewEncapsulation.None, so the rules for the generated elements live under the host class.
+// Block spacing: one rhythm unit between blocks, a larger one before headings.
+
+$mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+.rich-text-view {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: var(--cl-font-body);
+  line-height: var(--cl-lh-body);
+  color: var(--cl-text);
+
+  &__body {
+    min-width: 0;
+
+    > :first-child {
+      margin-top: 0;
+    }
+
+    > :last-child {
+      margin-bottom: 0;
+    }
+
+    p,
+    ul,
+    ol,
+    blockquote,
+    pre,
+    table,
+    hr {
+      margin: 0 0 var(--cl-space-3);
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      margin: var(--cl-space-5) 0 var(--cl-space-2);
+      font-weight: var(--cl-weight-semibold);
+      line-height: var(--cl-lh-tight);
+      color: var(--cl-text);
+    }
+
+    h1 {
+      font-size: var(--cl-font-h3);
+    }
+
+    h2 {
+      font-size: var(--cl-font-body-strong);
+    }
+
+    h3,
+    h4,
+    h5,
+    h6 {
+      font-size: var(--cl-font-body);
+    }
+
+    h5,
+    h6 {
+      color: var(--cl-text-subtle);
+    }
+
+    ul,
+    ol {
+      padding-left: var(--cl-space-6);
+    }
+
+    li + li {
+      margin-top: var(--cl-space-1);
+    }
+
+    li > ul,
+    li > ol {
+      margin: var(--cl-space-1) 0 0;
+    }
+
+    hr {
+      border: 0;
+      border-top: 1px solid var(--cl-divider);
+    }
+
+    blockquote {
+      padding: var(--cl-space-1) var(--cl-space-4);
+      border-left: var(--cl-space-1) solid var(--cl-border);
+      color: var(--cl-text-subtle);
+
+      > :last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    // GFM task lists: the checkbox replaces the bullet.
+    li:has(> input[type='checkbox']) {
+      margin-left: calc(var(--cl-space-6) * -1);
+      list-style: none;
+
+      > input[type='checkbox'] {
+        margin: 0 var(--cl-space-2) 0 0;
+        vertical-align: middle;
+        accent-color: var(--cl-brand);
+      }
+    }
+
+    code {
+      padding: 0 var(--cl-space-1);
+      border-radius: var(--cl-radius-sm);
+      background: var(--cl-bg-sunken);
+      font-family: $mono;
+      font-size: 0.9em;
+    }
+
+    pre {
+      overflow-x: auto;
+      padding: var(--cl-space-3) var(--cl-space-4);
+      border: 1px solid var(--cl-divider);
+      border-radius: var(--cl-radius-md);
+      background: var(--cl-bg-sunken);
+      line-height: var(--cl-lh-body);
+
+      code {
+        padding: 0;
+        background: none;
+        font-size: var(--cl-font-small);
+      }
+    }
+
+    table {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: var(--cl-space-2) var(--cl-space-3);
+      border: 1px solid var(--cl-divider);
+      text-align: left;
+    }
+
+    th {
+      background: var(--cl-bg-sunken);
+      font-weight: var(--cl-weight-semibold);
+    }
+
+    tbody tr:nth-child(even) td {
+      background: var(--cl-bg-page);
+    }
+  }
+
+  .cl-rt-link {
+    color: var(--cl-brand);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+
+    &:hover {
+      color: var(--cl-brand-hover);
+    }
+  }
+
+  .cl-rt-unsafe-link {
+    color: var(--cl-text-subtle);
+    text-decoration: underline dotted;
+  }
+
+  .cl-rt-link:focus-visible,
+  .cl-rt-mention--button:focus-visible,
+  .cl-rt-image-button:focus-visible,
+  .cl-rt-issue:focus-visible {
+    @include c.focus-ring;
+    border-radius: var(--cl-radius-sm);
+  }
+
+  .cl-rt-issue {
+    color: var(--cl-brand);
+    font-weight: var(--cl-weight-semibold);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .cl-rt-issue--resolved {
+    color: var(--cl-text-subtle);
+    text-decoration: line-through;
+  }
+
+  .cl-rt-mention,
+  .cl-rt-mention--button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cl-space-1);
+    vertical-align: middle;
+    padding: 0 var(--cl-space-1);
+    border: none;
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-brand-subtle);
+    color: var(--cl-cat-progress-text);
+    font: inherit;
+  }
+
+  .cl-rt-mention--button {
+    cursor: pointer;
+
+    @include m.respond-down(768px) {
+      min-height: var(--cl-control-h-md);
+      padding: 0 var(--cl-space-3);
+    }
+  }
+
+  .cl-rt-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--cl-space-5);
+    height: var(--cl-space-5);
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-avatar-1);
+    color: var(--cl-avatar-1-text);
+    font-size: var(--cl-font-caption);
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  .cl-rt-image-button {
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: zoom-in;
+  }
+
+  .cl-rt-image {
+    display: block;
+    max-width: 100%;
+    max-height: calc(var(--cl-space-16) * 5);
+    border: 1px solid var(--cl-divider);
+    border-radius: var(--cl-radius-md);
+  }
+
+  &__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--cl-z-modal);
+    @include m.flex-row(0, center, center);
+    padding: var(--cl-space-4);
+    background: var(--cl-overlay);
+  }
+
+  &__lightbox {
+    @include m.flex-column(3);
+    width: min(60rem, 100%);
+    max-height: 90vh;
+    padding: var(--cl-space-4);
+    overflow: auto;
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-elevated);
+    box-shadow: var(--cl-elev-modal);
+  }
+
+  &__lightbox-header {
+    @include m.flex-row(2, center, space-between);
+  }
+
+  &__lightbox-title {
+    @include m.truncate;
+    font-size: var(--cl-font-body-strong);
+    font-weight: var(--cl-weight-semibold);
+    color: var(--cl-text);
+  }
+
+  &__lightbox-close {
+    @include c.icon-button(var(--cl-control-h-md));
+    color: var(--cl-text);
+  }
+
+  &__lightbox-image {
+    display: block;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+}

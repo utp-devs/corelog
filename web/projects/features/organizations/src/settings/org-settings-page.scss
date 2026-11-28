@@ -1,0 +1,58 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// Cards sit side by side while each keeps a readable width (one column on narrow screens); every card is separated by the same 24 px.
+.org-settings-page {
+  @include m.flex-column(6);
+  min-width: 0;
+
+  &__form {
+    @include m.grid-auto(26rem, 6);
+    min-width: 0;
+  }
+
+  &__alert {
+    @include m.flex-column(1);
+  }
+
+  // Fields inside a card are 16 px apart.
+  &__fields {
+    @include m.flex-column(4);
+    min-width: 0;
+  }
+
+  &__pair {
+    @include m.grid-auto(12rem, 4);
+  }
+
+  &__slug {
+    background: var(--cl-bg-sunken);
+    color: var(--cl-text-subtle);
+  }
+
+  &__policy {
+    @include m.flex-column(2);
+    min-width: 0;
+  }
+
+  &__policy-title {
+    margin: 0;
+    font-size: var(--cl-font-body);
+    font-weight: var(--cl-weight-medium);
+  }
+
+  &__actions {
+    @include m.cluster(2, center, flex-end);
+    grid-column: 1 / -1;
+
+    @include m.respond-down(768px) {
+      > * {
+        flex: 1 1 auto;
+      }
+    }
+  }
+}

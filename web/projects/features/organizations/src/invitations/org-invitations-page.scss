@@ -1,0 +1,49 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.org-invitations-page {
+  &__banner {
+    display: block;
+    margin-bottom: var(--cl-space-4);
+  }
+
+  &__alert {
+    @include m.flex-column(1);
+  }
+
+  &__form {
+    @include m.flex-column(4);
+    min-width: 0;
+  }
+
+  &__role {
+    max-width: var(--cl-dialog-w-sm);
+  }
+
+  &__actions {
+    @include m.flex-row(2, center, flex-end);
+  }
+
+  &__scope {
+    @include m.flex-row(0, center, flex-start);
+    margin-block: var(--cl-space-6) var(--cl-space-3);
+  }
+
+  &__email {
+    font-weight: var(--cl-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  &__muted {
+    color: var(--cl-text-subtle);
+  }
+
+  &__card {
+    @include m.flex-column(1, flex-start);
+    min-width: 0;
+  }
+}

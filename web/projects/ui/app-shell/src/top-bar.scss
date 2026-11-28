@@ -1,0 +1,139 @@
+@use '../../styles/mixins' as m;
+@use './icon-button' as ib;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.top-bar {
+  @include m.flex-row(2);
+  position: relative;
+  z-index: var(--cl-z-header);
+  flex: none;
+  box-sizing: border-box;
+  height: var(--cl-topbar-h);
+  min-width: 0;
+  padding: 0 max(var(--cl-space-4), env(safe-area-inset-right)) 0
+    max(var(--cl-space-4), env(safe-area-inset-left));
+  border-bottom: 1px solid var(--cl-border);
+  background: var(--cl-bg-surface);
+
+  @include m.respond-down(768px) {
+    gap: var(--cl-space-1);
+    padding-right: max(var(--cl-space-3), env(safe-area-inset-right));
+    padding-left: max(var(--cl-space-3), env(safe-area-inset-left));
+  }
+
+  &__menu-button {
+    @include m.flex-row(2);
+    flex: none;
+    min-height: var(--cl-control-h-md);
+    padding: 0 var(--cl-space-3);
+    border: 0;
+    border-radius: var(--cl-radius-md);
+    background: transparent;
+    color: var(--cl-text);
+    font: inherit;
+    font-weight: var(--cl-weight-medium);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cl-bg-hover);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    @include m.respond-down(768px) {
+      @include ib.icon-button;
+    }
+  }
+
+  &__notes {
+    @include ib.icon-button;
+  }
+
+  &__brand {
+    @include m.flex-row(0);
+    flex: none;
+    margin-right: var(--cl-space-2);
+    border-radius: var(--cl-radius-md);
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    /* The wordmark is dark blue: in the dark theme it sits on a light chip so it stays legible. */
+    &--on-dark {
+      // padding: var(--cl-space-1) var(--cl-space-2); - It is said that this line causes a sudden jump in the header options when switching to dark mode.
+      background: var(--cl-text);
+    }
+  }
+
+  &__brand-banner {
+    display: block;
+    height: auto;
+  }
+
+  &__brand-icon {
+    display: block;
+    width: var(--cl-space-8);
+    height: var(--cl-space-8);
+  }
+
+  &__nav {
+    @include m.flex-row(1);
+    flex: none;
+  }
+
+  &__create {
+    @include m.flex-row(2, center, center);
+    flex: none;
+    box-sizing: border-box;
+    min-height: var(--cl-control-h-md);
+    padding: 0 var(--cl-space-4);
+    border: 0;
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-brand);
+    color: var(--cl-text-on-brand);
+    font: inherit;
+    font-weight: var(--cl-btn-weight);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cl-brand-hover);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    &--icon {
+      width: var(--cl-control-h-lg);
+      height: var(--cl-control-h-lg);
+      padding: 0;
+    }
+  }
+
+  &__spacer {
+    flex: 1 1 auto;
+    min-width: var(--cl-space-2);
+  }
+
+  /* No clipping here: the organization menu opens inside this container. */
+  &__org {
+    @include m.flex-row(0);
+    flex: none;
+    color: var(--cl-text-subtle);
+  }
+
+  &__org-name {
+    @include m.truncate;
+    max-width: var(--cl-menu-w);
+  }
+}

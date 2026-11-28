@@ -12,15 +12,25 @@ type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
 	Auth     AuthConfig
-	Features FeatureConfig
+	Legal    LegalConfig
+	Security SecurityConfig
+	Mail     MailConfig
+	// Retention drives the data lifecycle jobs.
+	Retention RetentionConfig
 }
 
 type ServerConfig struct {
-	Port            string        `env:"SERVER_PORT" envDefault:"8080"`
-	Env             string        `env:"APP_ENV" envDefault:"development"`
-	AllowedOrigins  []string      `env:"CORS_ALLOWED_ORIGIN" envDefault:"http://localhost:5173" envSeparator:","`
-	ReadTimeout     time.Duration `env:"SERVER_READ_TIMEOUT" envDefault:"10s"`
-	WriteTimeout    time.Duration `env:"SERVER_WRITE_TIMEOUT" envDefault:"10s"`
+	Port           string   `env:"SERVER_PORT" envDefault:"8080"`
+	Env            string   `env:"APP_ENV" envDefault:"development"`
+	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGIN" envDefault:"http://localhost:5173" envSeparator:","`
+	// CorsAllowedOrigins (CORS_ALLOWED_ORIGINS) takes precedence over the legacy singular variable.
+	CorsAllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS" envSeparator:","`
+	// ReadHeaderTimeout bounds the time a client has to send the request headers (slow header attacks).
+	ReadHeaderTimeout time.Duration `env:"SERVER_READ_HEADER_TIMEOUT" envDefault:"5s"`
+	ReadTimeout       time.Duration `env:"SERVER_READ_TIMEOUT" envDefault:"10s"`
+	WriteTimeout      time.Duration `env:"SERVER_WRITE_TIMEOUT" envDefault:"10s"`
+	// IdleTimeout closes keep-alive connections that stay unused.
+	IdleTimeout     time.Duration `env:"SERVER_IDLE_TIMEOUT" envDefault:"120s"`
 	ShutdownTimeout time.Duration `env:"SERVER_SHUTDOWN_TIMEOUT" envDefault:"15s"`
 }
 
@@ -46,10 +56,16 @@ func (d DatabaseConfig) DSN() string {
 type AuthConfig struct {
 	JWTSecret     string        `env:"JWT_SECRET" envDefault:"change-me-in-production"`
 	JWTExpiration time.Duration `env:"JWT_EXPIRATION" envDefault:"24h"`
+	// TwoFactorEncryptionKey is a base64 encoded 32 byte key for the stored TOTP secrets. When empty, a key is
+	// derived from JWTSecret in development; outside development the server refuses to start without it.
+	TwoFactorEncryptionKey string `env:"TWO_FACTOR_ENCRYPTION_KEY"`
 }
 
-type FeatureConfig struct {
-	TicketRepository string `env:"TICKET_REPOSITORY" envDefault:"postgres"`
+// LegalConfig controls how the legal consent requirement is enforced after login.
+type LegalConfig struct {
+	// Enforcement is "warn" (default: pending consents are only reported) or "block" (authenticated calls other
+	// than the consent endpoints answer 403 legal.consent_pending until the user accepts).
+	Enforcement string `env:"LEGAL_ENFORCEMENT" envDefault:"warn"`
 }
 
 func Load() (*Config, error) {
@@ -58,6 +74,10 @@ func Load() (*Config, error) {
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
 		return nil, fmt.Errorf("config: parse: %w", err)
+	}
+
+	if err := cfg.Retention.Validate(); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil

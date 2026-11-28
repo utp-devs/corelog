@@ -1,0 +1,35 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+}
+
+.org-form-step {
+  @include m.flex-column(4);
+
+  &__preview {
+    margin: 0;
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+  }
+
+  &__slug {
+    padding: 0 var(--cl-space-1);
+    border-radius: var(--cl-radius-sm);
+    background: var(--cl-bg-sunken);
+    color: var(--cl-text);
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    @include m.cluster(2, center, space-between);
+    margin-top: var(--cl-space-2);
+  }
+
+  @include m.respond-down(768px) {
+    &__actions {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+  }
+}

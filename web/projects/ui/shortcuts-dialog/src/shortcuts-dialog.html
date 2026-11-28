@@ -1,0 +1,36 @@
+<app-dialog
+  heading="Atajos de teclado"
+  subtitle="Combina teclas para moverte más rápido."
+  [open]="open()"
+  (closeRequested)="close()"
+>
+  @if (groups().length === 0) {
+    <p class="shortcuts-dialog__empty">No hay atajos disponibles en esta pantalla.</p>
+  }
+
+  @for (group of groups(); track group.id) {
+    <section class="shortcuts-dialog__group" [attr.aria-labelledby]="group.id">
+      <h3 class="shortcuts-dialog__group-title" [id]="group.id">{{ group.name }}</h3>
+      <ul class="shortcuts-dialog__list">
+        @for (item of group.items; track $index) {
+          <li class="shortcuts-dialog__item">
+            <span class="shortcuts-dialog__description">{{ item.description }}</span>
+            @if (item.comingSoon) {
+              <span class="shortcuts-dialog__soon">Próximamente</span>
+            } @else {
+              <span class="shortcuts-dialog__keys">
+                @for (token of item.tokens; track $index; let first = $first) {
+                  @if (!first) {
+                    <span class="shortcuts-dialog__then">luego</span>
+                  }
+                  <kbd class="shortcuts-dialog__kbd">{{ token }}</kbd>
+                }
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  <p-button dialogFooter label="Entendido" severity="secondary" (onClick)="close()" />
+</app-dialog>

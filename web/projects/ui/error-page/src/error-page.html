@@ -1,0 +1,24 @@
+<div
+  class="error-page"
+  role="alert"
+  [class.error-page--framed]="framed()"
+  [attr.data-variant]="variant()"
+>
+  <div class="error-page__body">
+    <app-empty-illustration class="error-page__image" [image]="art()" />
+    <p class="error-page__code">{{ variant() }}</p>
+    <h1 class="error-page__title">{{ title() ?? copy().title }}</h1>
+    <p class="error-page__description">{{ description() ?? copy().description }}</p>
+    <div class="error-page__actions">
+      <a class="error-page__primary" routerLink="/">Volver al inicio</a>
+      @if (variant() === 500 && canRetry()) {
+        <p-button
+          label="Reintentar"
+          severity="secondary"
+          [outlined]="true"
+          (onClick)="retry.emit()"
+        />
+      }
+    </div>
+  </div>
+</div>

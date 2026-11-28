@@ -13,10 +13,12 @@ import (
 
 type BoardRepository struct {
 	db *sqlx.DB
+	// q runs the read statements; it is the pool unless a test wraps it to count statements.
+	q sqlx.ExtContext
 }
 
 func NewBoardRepository(db *sqlx.DB) *BoardRepository {
-	return &BoardRepository{db: db}
+	return &BoardRepository{db: db, q: db}
 }
 
 var _ port.Repository = (*BoardRepository)(nil)
@@ -45,16 +47,20 @@ type boardColumnIssueRow struct {
 func (r *BoardRepository) FindDefaultByProject(ctx context.Context, projectID uuid.UUID) (*domain.Board, error) {
 	const query = `
 		SELECT b.id AS board_id, b.project_id, b.name AS board_name, b.type AS board_type,
-		       c.id AS column_id, c.name AS column_name, c.status AS column_status,
+		       c.id AS column_id, c.name AS column_name, COALESCE(c.status, '') AS column_status,
 		       c.position AS column_position, c.wip_limit,
-		       i.id AS issue_id, i.issue_type, i.title AS summary, i.status AS issue_status,
+		       i.id AS issue_id, i.issue_type, i.summary, i.status AS issue_status,
 		       i.priority, i.assignee_id, assignee.name AS assignee_name,
 		       i.story_points, i.rank
 		FROM boards b
-	JOIN board_columns c ON c.board_id = b.id
-	LEFT JOIN issues i ON i.project_id = b.project_id AND i.status = c.status
+		JOIN projects p ON p.id = b.project_id AND p.deleted_at IS NULL
+		JOIN board_columns c ON c.board_id = b.id
+	LEFT JOIN issues i ON i.project_id = b.project_id AND i.deleted_at IS NULL
+	     AND CASE WHEN EXISTS (SELECT 1 FROM board_column_statuses bcs WHERE bcs.column_id = c.id)
+	              THEN i.status_id IN (SELECT bcs.status_id FROM board_column_statuses bcs WHERE bcs.column_id = c.id)
+	              ELSE i.status = c.status END
 	LEFT JOIN users assignee ON assignee.id = i.assignee_id
-	WHERE b.project_id = $1 AND b.is_default = true
+	WHERE b.project_id = $1 AND b.is_default = true AND b.deleted_at IS NULL
 	ORDER BY c.position ASC, i.rank ASC NULLS LAST, i.created_at ASC, i.id ASC`
 
 	var rows []boardColumnIssueRow

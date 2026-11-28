@@ -1,0 +1,8 @@
+.confirm-modal {
+  &__text {
+    margin: 0;
+    color: var(--cl-text);
+    line-height: var(--cl-lh-body);
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,0 +1,100 @@
+@if (editing()) {
+  <div
+    class="inline-edit__editor"
+    cdkOverlayOrigin
+    #origin="cdkOverlayOrigin"
+    (keydown)="onEditorKeyDown($event)"
+    (focusout)="onEditorFocusOut($event)"
+  >
+    @if (isSelectType()) {
+      <p-select
+        appendTo="body"
+        class="inline-edit__control"
+        [autofocus]="true"
+        [options]="options()"
+        optionLabel="label"
+        optionValue="value"
+        [showClear]="true"
+        [ariaLabel]="label()"
+        [ngModel]="draft() || null"
+        (ngModelChange)="onSelectChange($event)"
+      />
+    } @else if (type() === 'date') {
+      <app-date-field
+        class="inline-edit__control"
+        [autofocus]="true"
+        [ariaLabel]="label()"
+        [ngModel]="draft() || null"
+        (ngModelChange)="onDateChange($event)"
+        (closed)="onDateClosed()"
+      />
+    } @else {
+      <input
+        #editorInput
+        pInputText
+        type="text"
+        class="inline-edit__control"
+        [attr.aria-label]="label()"
+        [placeholder]="placeholder()"
+        [value]="draft()"
+        (input)="onDraftInput($event)"
+      />
+    }
+    <ng-template
+      cdkConnectedOverlay
+      [cdkConnectedOverlayOrigin]="origin"
+      [cdkConnectedOverlayOpen]="true"
+      [cdkConnectedOverlayPositions]="hintPositions"
+      [cdkConnectedOverlayPush]="true"
+      [cdkConnectedOverlayViewportMargin]="8"
+    >
+      <p class="inline-edit__hint">Enter para guardar, Esc para cancelar</p>
+    </ng-template>
+  </div>
+} @else {
+  <div
+    class="inline-edit"
+    [class.inline-edit--pending]="pending()"
+    [class.inline-edit--error]="error() !== null"
+    [attr.aria-busy]="pending() ? 'true' : 'false'"
+  >
+    <button
+      type="button"
+      class="inline-edit__trigger"
+      [class.inline-edit__trigger--field]="appearance() === 'field'"
+      [class.inline-edit__trigger--lozenge]="appearance() === 'lozenge'"
+      [class.inline-edit__trigger--progress]="tone() === 'progress'"
+      [class.inline-edit__trigger--done]="tone() === 'done'"
+      [class.inline-edit__trigger--danger]="tone() === 'danger'"
+      [class.inline-edit__trigger--warning]="tone() === 'warning'"
+      [attr.aria-label]="'Editar ' + label() + ': ' + shownText()"
+      [attr.aria-haspopup]="isSelectType() ? 'listbox' : null"
+      [attr.title]="disabled() || locked() ? disabledReason() : null"
+      [disabled]="pending() || disabled() || locked()"
+      (click)="startEdit()"
+    >
+      <span
+        class="inline-edit__value"
+        [class.inline-edit__value--empty]="isEmpty()"
+        [attr.title]="isEmpty() || shownText() === '' ? null : shownText()"
+        >{{ shownText() }}</span
+      >
+      @if (pending()) {
+        <span class="inline-edit__spinner" aria-hidden="true"></span>
+      } @else if (hasChevron()) {
+        <i class="pi pi-chevron-down inline-edit__icon" aria-hidden="true"></i>
+      } @else {
+        <i class="pi pi-pencil inline-edit__icon inline-edit__icon--pencil" aria-hidden="true"></i>
+      }
+    </button>
+    @if (pending()) {
+      <span role="status" class="inline-edit__sr">Guardando</span>
+    }
+    @if (error(); as message) {
+      <span role="alert" class="inline-edit__error">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        {{ message }}
+      </span>
+    }
+  </div>
+}

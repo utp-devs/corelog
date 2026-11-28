@@ -1,7 +1,6 @@
 package http
 
 import (
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -12,14 +11,30 @@ import (
 	"github.com/jhonsferg/corelog/internal/platform/authtoken"
 	"github.com/jhonsferg/corelog/internal/platform/httpresponse"
 	appmw "github.com/jhonsferg/corelog/internal/platform/middleware"
+	"github.com/jhonsferg/corelog/internal/platform/ratelimit"
 	"github.com/jhonsferg/corelog/internal/platform/validation"
 	"github.com/jhonsferg/corelog/internal/user/application/port"
+	"github.com/jhonsferg/corelog/internal/user/domain"
 )
 
 type Handler struct {
 	service       port.Service
 	jwtSecret     string
 	jwtExpiration time.Duration
+	// twoFactor is nil when the second factor is not wired; logins then never ask for it.
+	twoFactor port.TwoFactorService
+	// consents is nil when the legal module is not wired; registration then asks for no consents.
+	consents port.ConsentGate
+	// sec holds the optional recovery, rate limit and lockout collaborators.
+	sec Security
+	// events is nil when the security notifications are not wired.
+	events port.SessionEvents
+}
+
+// WithSessionEvents enables the new login alert and the live closing of revoked sessions.
+func (h *Handler) WithSessionEvents(e port.SessionEvents) *Handler {
+	h.events = e
+	return h
 }
 
 func NewHandler(service port.Service, jwtSecret string, jwtExpiration time.Duration) *Handler {
@@ -27,38 +42,68 @@ func NewHandler(service port.Service, jwtSecret string, jwtExpiration time.Durat
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+	if !h.allowIP(w, r, h.limits().Register, "register") {
+		return
+	}
 	var req registerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
 		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
 		return
 	}
+	// The confirmation is checked before every other validation, so a mismatch never reaches the policy.
+	if err := domain.CheckPasswordConfirmation(req.Password, req.PasswordConfirmation, "password_confirmation"); err != nil {
+		httpresponse.Error(w, err)
+		return
+	}
 	if err := validation.Struct(req); err != nil {
-		httpresponse.Error(w, apperror.Wrap(apperror.KindValidation, "invalid request body", err))
+		httpresponse.Error(w, validation.Failed(req, err))
 		return
 	}
 
 	user, err := h.service.Register(r.Context(), port.RegisterInput{
-		Name:     req.Name,
-		Email:    req.Email,
-		Password: req.Password,
+		FirstName:            req.FirstName,
+		LastName:             req.LastName,
+		Name:                 req.Name,
+		Email:                req.Email,
+		Password:             req.Password,
+		PasswordConfirmation: req.PasswordConfirmation,
+		Phone:                req.Phone.toChange(),
+		Locale:               req.Locale,
+		Consents:             toConsentRefs(req.Consents),
+		ConsentMeta:          consentMeta(r, "register"),
 	})
 	if err != nil {
 		httpresponse.Error(w, err)
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusCreated, toUserResponse(user))
+	httpresponse.JSON(w, http.StatusCreated, toPrivateUserResponse(user))
 }
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	if !h.allowIP(w, r, h.limits().Login, "login") {
+		return
+	}
 	var req loginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
 		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
 		return
 	}
 	if err := validation.Struct(req); err != nil {
-		httpresponse.Error(w, apperror.Wrap(apperror.KindValidation, "invalid request body", err))
+		httpresponse.Error(w, validation.Failed(req, err))
 		return
+	}
+
+	if h.sec.Guard != nil {
+		locked, wait, err := h.sec.Guard.Check(r.Context(), req.Email)
+		if err != nil {
+			httpresponse.Error(w, err)
+			return
+		}
+		if locked {
+			lockedResponse(w, wait)
+			return
+		}
 	}
 
 	user, err := h.service.Authenticate(r.Context(), port.AuthenticateInput{
@@ -66,8 +111,37 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		Password: req.Password,
 	})
 	if err != nil {
+		if h.sec.Guard != nil && apperror.CodeOf(err) == domain.ErrInvalidCredentials.Code {
+			if locked, wait, gerr := h.sec.Guard.RecordFailure(r.Context(), req.Email); gerr == nil && locked {
+				lockedResponse(w, wait)
+				return
+			}
+		}
 		httpresponse.Error(w, err)
 		return
+	}
+
+	// With the second factor enabled the password only starts a challenge; the session opens after the code.
+	if h.twoFactor != nil {
+		enabled, err := h.twoFactor.IsEnabled(r.Context(), user.ID)
+		if err != nil {
+			httpresponse.Error(w, err)
+			return
+		}
+		if enabled {
+			challengeID, expiresAt, err := h.twoFactor.StartChallenge(r.Context(), user.ID)
+			if err != nil {
+				httpresponse.Error(w, err)
+				return
+			}
+			token, err := signChallengeToken(h.jwtSecret, user.ID, challengeID, expiresAt)
+			if err != nil {
+				httpresponse.Error(w, apperror.Wrap(apperror.KindInternal, "failed to issue challenge", err))
+				return
+			}
+			httpresponse.JSON(w, http.StatusOK, twoFactorChallengeResponse{TwoFactorRequired: true, ChallengeToken: token})
+			return
+		}
 	}
 
 	sessionID, err := h.service.OpenSession(r.Context(), user.ID, r.UserAgent(), time.Now().Add(h.jwtExpiration))
@@ -75,6 +149,8 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		httpresponse.Error(w, err)
 		return
 	}
+	h.recordLogin(r, user)
+	h.announceLogin(r, user.ID, sessionID)
 
 	token, err := authtoken.GenerateWithSession(h.jwtSecret, h.jwtExpiration, user.ID, string(user.Role), sessionID)
 	if err != nil {
@@ -82,7 +158,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusOK, authResponse{Token: token, User: toUserResponse(user)})
+	h.writeSession(w, r, token, user)
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +174,7 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusOK, toUserResponse(user))
+	h.writeMe(w, r, user)
 }
 
 func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
@@ -109,22 +185,33 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req updateProfileRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
 		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
 		return
 	}
 	if err := validation.Struct(req); err != nil {
-		httpresponse.Error(w, apperror.Wrap(apperror.KindValidation, "invalid request body", err))
+		httpresponse.Error(w, validation.Failed(req, err))
 		return
 	}
 
-	user, err := h.service.UpdateProfile(r.Context(), userID, port.UpdateProfileInput{Name: req.Name, Email: req.Email})
+	user, err := h.service.UpdateProfile(r.Context(), userID, port.UpdateProfileInput{
+		Name:        req.Name,
+		FirstName:   req.FirstName,
+		LastName:    req.LastName,
+		Phone:       req.Phone.toChange(),
+		Locale:      req.Locale,
+		Email:       req.Email,
+		DisplayName: req.DisplayName,
+		JobTitle:    req.JobTitle,
+		Department:  req.Department,
+		Timezone:    req.Timezone,
+	})
 	if err != nil {
 		httpresponse.Error(w, err)
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusOK, toUserResponse(user))
+	httpresponse.JSON(w, http.StatusOK, toPrivateUserResponse(user))
 }
 
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -135,18 +222,23 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req changePasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
 		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
 		return
 	}
+	if err := domain.CheckPasswordConfirmation(req.NewPassword, req.NewPasswordConfirmation, "new_password_confirmation"); err != nil {
+		httpresponse.Error(w, err)
+		return
+	}
 	if err := validation.Struct(req); err != nil {
-		httpresponse.Error(w, apperror.Wrap(apperror.KindValidation, "invalid request body", err))
+		httpresponse.Error(w, validation.Failed(req, err))
 		return
 	}
 
 	if err := h.service.ChangePassword(r.Context(), userID, port.ChangePasswordInput{
-		CurrentPassword: req.CurrentPassword,
-		NewPassword:     req.NewPassword,
+		CurrentPassword:         req.CurrentPassword,
+		NewPassword:             req.NewPassword,
+		NewPasswordConfirmation: req.NewPasswordConfirmation,
 	}); err != nil {
 		httpresponse.Error(w, err)
 		return
@@ -162,16 +254,50 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := r.URL.Query().Get("q")
+	q := r.URL.Query()
+	query := q.Get("q")
 
-	users, err := h.service.SearchTeammates(r.Context(), userID, query)
+	// Without organization_id only platform admins keep the team-based search; everyone else must name the organization.
+	orgParam := q.Get("organization_id")
+	if orgParam == "" {
+		if role, _ := appmw.RoleFromContext(r.Context()); role != string(domain.RoleAdmin) {
+			httpresponse.Error(w, errOrganizationIDRequired)
+			return
+		}
+		users, err := h.service.SearchTeammates(r.Context(), userID, query)
+		if err != nil {
+			httpresponse.Error(w, err)
+			return
+		}
+		httpresponse.JSON(w, http.StatusOK, toUserResponses(users, true, userID))
+		return
+	}
+
+	orgID, err := uuid.Parse(orgParam)
+	if err != nil {
+		httpresponse.Error(w, errOrganizationIDInvalid)
+		return
+	}
+
+	users, err := h.service.SearchInOrganization(r.Context(), userID, orgID, query)
 	if err != nil {
 		httpresponse.Error(w, err)
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusOK, toUserResponses(users))
+	showPhones, err := h.service.CanViewMemberPhones(r.Context(), userID, orgID)
+	if err != nil {
+		httpresponse.Error(w, err)
+		return
+	}
+
+	httpresponse.JSON(w, http.StatusOK, toUserResponses(users, showPhones, userID))
 }
+
+var (
+	errOrganizationIDRequired = apperror.WithCode(apperror.KindValidation, "validation.failed", "organization_id es obligatorio")
+	errOrganizationIDInvalid  = apperror.WithCode(apperror.KindValidation, "validation.failed", "organization_id no es un UUID valido")
+)
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -192,7 +318,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusOK, toUserResponses(users))
+	httpresponse.JSON(w, http.StatusOK, toUserResponses(users, true, uuid.Nil))
 }
 
 func (h *Handler) SetTeam(w http.ResponseWriter, r *http.Request) {
@@ -203,12 +329,12 @@ func (h *Handler) SetTeam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req setTeamRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
 		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
 		return
 	}
 	if err := validation.Struct(req); err != nil {
-		httpresponse.Error(w, apperror.Wrap(apperror.KindValidation, "invalid request body", err))
+		httpresponse.Error(w, validation.Failed(req, err))
 		return
 	}
 
@@ -228,7 +354,7 @@ func (h *Handler) SetTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpresponse.JSON(w, http.StatusOK, toUserResponse(user))
+	httpresponse.JSON(w, http.StatusOK, toPrivateUserResponse(user))
 }
 
 // currentSession devuelve la sesion del token de la peticion. Sin validacion de sesiones devuelve uuid.Nil.
@@ -246,6 +372,9 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	if err := h.service.RevokeSession(r.Context(), userID, currentSession(r)); err != nil {
 		httpresponse.Error(w, err)
 		return
+	}
+	if h.events != nil {
+		h.events.SessionRevoked(r.Context(), userID, currentSession(r))
 	}
 	httpresponse.JSON(w, http.StatusNoContent, nil)
 }
@@ -283,6 +412,9 @@ func (h *Handler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 		httpresponse.Error(w, err)
 		return
 	}
+	if h.events != nil {
+		h.events.SessionRevoked(r.Context(), userID, sessionID)
+	}
 	httpresponse.JSON(w, http.StatusNoContent, nil)
 }
 
@@ -296,6 +428,9 @@ func (h *Handler) RevokeOtherSessions(w http.ResponseWriter, r *http.Request) {
 		httpresponse.Error(w, err)
 		return
 	}
+	if h.events != nil {
+		h.events.OthersRevoked(r.Context(), userID, currentSession(r))
+	}
 	httpresponse.JSON(w, http.StatusNoContent, nil)
 }
 
@@ -306,17 +441,81 @@ func (h *Handler) DeactivateAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req deactivateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
 		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
 		return
 	}
 	if err := validation.Struct(req); err != nil {
-		httpresponse.Error(w, apperror.Wrap(apperror.KindValidation, "invalid request body", err))
+		httpresponse.Error(w, validation.Failed(req, err))
 		return
 	}
 	if err := h.service.DeactivateAccount(r.Context(), userID, req.Password); err != nil {
 		httpresponse.Error(w, err)
 		return
 	}
+	if h.events != nil {
+		h.events.OthersRevoked(r.Context(), userID, uuid.Nil)
+	}
 	httpresponse.JSON(w, http.StatusNoContent, nil)
+}
+
+// toChange converts the optional phone of a partial update into the use case input; nil when omitted.
+func (o optionalPhone) toChange() *port.PhoneChange {
+	switch {
+	case !o.Present:
+		return nil
+	case o.Value == nil:
+		return &port.PhoneChange{Clear: true}
+	default:
+		return &port.PhoneChange{Country: o.Value.Country, Number: o.Value.Number}
+	}
+}
+
+// RequestPhoneVerification sends a 6-digit SMS code to the phone of the caller.
+func (h *Handler) RequestPhoneVerification(w http.ResponseWriter, r *http.Request) {
+	userID, ok := appmw.UserIDFromContext(r.Context())
+	if !ok {
+		httpresponse.Error(w, apperror.New(apperror.KindUnauthorized, "not authenticated"))
+		return
+	}
+	if !ratelimit.Check(h.limits().Phone, w, "phone:"+userID.String()) {
+		return
+	}
+	receipt, err := h.service.RequestPhoneVerification(r.Context(), userID)
+	if err != nil {
+		httpresponse.Error(w, err)
+		return
+	}
+	httpresponse.JSON(w, http.StatusAccepted, phoneVerificationResponse{Destination: receipt.Destination, ExpiresAt: receipt.ExpiresAt})
+}
+
+// VerifyPhone checks the SMS code and marks the phone of the caller as verified.
+func (h *Handler) VerifyPhone(w http.ResponseWriter, r *http.Request) {
+	userID, ok := appmw.UserIDFromContext(r.Context())
+	if !ok {
+		httpresponse.Error(w, apperror.New(apperror.KindUnauthorized, "not authenticated"))
+		return
+	}
+	var req phoneVerifyRequest
+	if err := validation.DecodeStrict(r.Body, &req); err != nil {
+		httpresponse.Error(w, apperror.New(apperror.KindValidation, "invalid request body"))
+		return
+	}
+	if err := validation.Struct(req); err != nil {
+		httpresponse.Error(w, validation.Failed(req, err))
+		return
+	}
+	user, err := h.service.VerifyPhone(r.Context(), userID, req.Code)
+	if err != nil {
+		httpresponse.Error(w, err)
+		return
+	}
+	httpresponse.JSON(w, http.StatusOK, toPrivateUserResponse(user))
+}
+
+func (p *phoneRequest) toChange() *port.PhoneChange {
+	if p == nil {
+		return nil
+	}
+	return &port.PhoneChange{Country: p.Country, Number: p.Number}
 }

@@ -1,0 +1,124 @@
+<header class="top-bar">
+  @if (showMenuButton()) {
+    <button
+      type="button"
+      class="top-bar__menu-button"
+      aria-label="Abrir menú de navegación"
+      [appTooltip]="isMobile() ? 'Menú' : ''"
+      (click)="openMenu.emit()"
+    >
+      <app-shell-icon name="menu" />
+      @if (!isMobile()) {
+        <span>Menú</span>
+      }
+    </button>
+  }
+
+  @if (brand().external) {
+    <a
+      class="top-bar__brand"
+      [class.top-bar__brand--on-dark]="isDark()"
+      [href]="brand().homePath"
+      [attr.aria-label]="brand().ariaLabel"
+    >
+      <ng-container *ngTemplateOutlet="brandContent" />
+    </a>
+  } @else {
+    <a
+      class="top-bar__brand"
+      [class.top-bar__brand--on-dark]="isDark()"
+      [routerLink]="brand().homePath"
+      [attr.aria-label]="brand().ariaLabel"
+    >
+      <ng-container *ngTemplateOutlet="brandContent" />
+    </a>
+  }
+  <ng-template #brandContent>
+    @if (isMobile()) {
+      <img
+        class="top-bar__brand-icon"
+        [src]="brand().iconSrc"
+        [attr.srcset]="brand().iconSrcset"
+        sizes="32px"
+        alt=""
+        width="32"
+        height="32"
+      />
+    } @else {
+      <img
+        class="top-bar__brand-banner"
+        [src]="brand().bannerSrc"
+        [attr.srcset]="brand().bannerSrcset"
+        sizes="128px"
+        alt=""
+        width="128"
+      />
+    }
+  </ng-template>
+
+  @if (!collapsedNav()) {
+    <nav aria-label="Principal" class="top-bar__nav">
+      @for (menu of menus(); track menu.key) {
+        <app-nav-menu [menu]="menu" [currentPath]="currentPath()" />
+      }
+    </nav>
+  }
+
+  @if (canCreate()) {
+    @if (createSlot(); as slot) {
+      <ng-container *ngTemplateOutlet="slot" />
+    } @else if (isMobile()) {
+      <button
+        type="button"
+        class="top-bar__create top-bar__create--icon"
+        aria-label="Crear"
+        appTooltip="Crear"
+        (click)="createOpen.set(true)"
+      >
+        <app-shell-icon name="plus" />
+      </button>
+    } @else {
+      <button type="button" class="top-bar__create" (click)="createOpen.set(true)">
+        <app-shell-icon name="plus" />
+        <span>Crear</span>
+      </button>
+    }
+  }
+
+  <div class="top-bar__spacer"></div>
+
+  @if (!isMobile()) {
+    @if (orgSwitcher(); as switcher) {
+      <div class="top-bar__org">
+        <ng-container *ngTemplateOutlet="switcher" />
+      </div>
+    } @else if (orgName(); as name) {
+      <div class="top-bar__org">
+        <span class="top-bar__org-name">{{ name }}</span>
+      </div>
+    }
+  }
+
+  <app-global-search [compact]="iconSearch()" />
+  @if (showNotes()) {
+    <button
+      type="button"
+      class="top-bar__notes"
+      aria-label="Mis apuntes"
+      appTooltip="Mis apuntes (n)"
+      (click)="openNotes.emit()"
+    >
+      <app-shell-icon name="note" />
+    </button>
+  }
+  <app-notifications-bell />
+  <app-help-menu
+    [docsUrl]="docsUrl()"
+    [whatsNewUrl]="whatsNewUrl()"
+    [supportUrl]="supportUrl()"
+    (openShortcuts)="openShortcuts.emit()"
+  />
+  <app-user-menu (openShortcuts)="openShortcuts.emit()" />
+
+  <app-create-issue-dialog [(open)]="createOpen" />
+</header>

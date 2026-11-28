@@ -83,10 +83,22 @@ jobs:
 
       - name: Determine next version
         id: version
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
 
           last_tag="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+
+          # A pull request body line such as "Release-As: v1.0.0" sets the version explicitly.
+          requested="$(printf '%s\n' "${PR_BODY:-}" | tr -d '\r' | sed -n 's/^Release-As:[[:space:]]*\(v[0-9][0-9.]*\)[[:space:]]*$/\1/p' | head -n 1)"
+          if [ -n "${requested}" ]; then
+            {
+              echo "previous=${last_tag:-none}"
+              echo "next=${requested}"
+            } >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
 
           if [ -z "${last_tag}" ]; then
             {

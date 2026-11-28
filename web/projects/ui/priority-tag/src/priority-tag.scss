@@ -1,0 +1,24 @@
+:host {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.priority-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cl-space-1);
+  min-width: 0;
+  font-size: var(--cl-font-body);
+  color: var(--cl-text);
+  white-space: nowrap;
+
+  &__icon {
+    font-size: var(--cl-font-body);
+  }
+
+  &__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

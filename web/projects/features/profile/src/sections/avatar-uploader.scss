@@ -1,0 +1,49 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.avatar-uploader {
+  @include m.cluster(5, flex-start);
+  min-width: 0;
+
+  &__figure {
+    @include m.flex-column(1, center);
+    flex: none;
+  }
+
+  &__caption {
+    font-size: var(--cl-font-caption);
+    color: var(--cl-text-subtle);
+  }
+
+  &__controls {
+    @include m.flex-column(3);
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  &__file {
+    display: none;
+  }
+
+  &__buttons {
+    @include m.cluster(2);
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+
+  &__alert {
+    padding: var(--cl-space-2) var(--cl-space-3);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-danger-bg);
+    color: var(--cl-danger-text);
+    overflow-wrap: anywhere;
+  }
+}

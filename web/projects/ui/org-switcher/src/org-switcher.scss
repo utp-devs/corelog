@@ -1,0 +1,73 @@
+@use '../../styles/mixins' as m;
+@use '../../app-shell/src/menu' as menu;
+
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.org-switcher {
+  &__trigger {
+    @include m.flex-row(2);
+    box-sizing: border-box;
+    max-width: var(--cl-menu-w);
+    min-height: var(--cl-control-h-md);
+    padding: 0 var(--cl-space-2);
+    border: 0;
+    border-radius: var(--cl-radius-md);
+    background: transparent;
+    color: var(--cl-text);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: var(--cl-bg-hover);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    @media (pointer: coarse), (max-width: 767.98px) {
+      min-height: var(--cl-control-h-lg);
+    }
+  }
+
+  &__name {
+    @include m.truncate;
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  &__caret {
+    width: var(--cl-font-body);
+    height: var(--cl-font-body);
+    color: var(--cl-text-subtle);
+  }
+
+  &__heading {
+    @include menu.menu-heading;
+  }
+
+  &__item {
+    @include menu.menu-item;
+  }
+
+  &__icon {
+    @include menu.menu-icon;
+  }
+
+  &__label {
+    @include m.truncate;
+  }
+
+  &__check {
+    margin-left: auto;
+    color: var(--cl-brand);
+  }
+
+  &__separator {
+    @include menu.menu-separator;
+  }
+}

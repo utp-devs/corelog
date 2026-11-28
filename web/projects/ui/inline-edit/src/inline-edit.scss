@@ -1,0 +1,193 @@
+@use '../../styles/mixins' as m;
+@use '../../field-row/src/control' as c;
+
+:host {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.inline-edit {
+  @include m.cluster(2);
+  max-width: 100%;
+
+  &__trigger {
+    @include m.flex-row(2);
+    max-width: 100%;
+    min-height: var(--cl-control-h-sm);
+    padding: 0 var(--cl-space-2);
+    border: 1px solid transparent;
+    border-radius: var(--cl-radius-md);
+    background: transparent;
+    color: var(--cl-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color var(--cl-motion-fast) var(--cl-ease),
+      border-color var(--cl-motion-fast) var(--cl-ease);
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      border-color: var(--cl-border);
+      background: var(--cl-bg-hover);
+    }
+
+    &:focus-visible {
+      @include c.focus-ring;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      color: var(--cl-text-disabled);
+    }
+
+    // Looks like a select: visible border and chevron.
+    &--field {
+      min-height: var(--cl-control-h-md);
+      border-color: var(--cl-border-strong);
+      background: var(--cl-bg-surface);
+    }
+
+    // Tinted pill, for status and priority.
+    &--lozenge {
+      --inline-edit-tone-bg: var(--cl-cat-todo-bg);
+      --inline-edit-tone-text: var(--cl-cat-todo-text);
+      border-color: transparent;
+      border-radius: var(--cl-radius-full);
+      background: var(--inline-edit-tone-bg);
+      color: var(--inline-edit-tone-text);
+      font-weight: var(--cl-weight-semibold);
+
+      &:hover:not(:disabled) {
+        border-color: var(--inline-edit-tone-text);
+        background: var(--inline-edit-tone-bg);
+      }
+    }
+
+    &--progress {
+      --inline-edit-tone-bg: var(--cl-cat-progress-bg);
+      --inline-edit-tone-text: var(--cl-cat-progress-text);
+    }
+
+    &--done {
+      --inline-edit-tone-bg: var(--cl-cat-done-bg);
+      --inline-edit-tone-text: var(--cl-cat-done-text);
+    }
+
+    &--danger {
+      --inline-edit-tone-bg: var(--cl-danger-bg);
+      --inline-edit-tone-text: var(--cl-danger-text);
+    }
+
+    &--warning {
+      --inline-edit-tone-bg: var(--cl-warning-bg);
+      --inline-edit-tone-text: var(--cl-warning-text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &--error &__trigger {
+    border-color: var(--cl-danger);
+  }
+
+  &--pending &__trigger:disabled {
+    cursor: progress;
+    color: var(--cl-text-subtle);
+  }
+
+  &__value {
+    @include m.truncate;
+
+    &--empty {
+      color: var(--cl-text-subtle);
+      font-style: italic;
+    }
+  }
+
+  &__icon {
+    flex: none;
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+  }
+
+  // The pencil of plain text values shows on hover and focus; on touch screens it is always visible.
+  &__icon--pencil {
+    opacity: 0;
+    transition: opacity var(--cl-motion-fast) var(--cl-ease);
+
+    @media (hover: none) {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__trigger:hover &__icon--pencil,
+  &__trigger:focus-visible &__icon--pencil {
+    opacity: 1;
+  }
+
+  &__spinner {
+    flex: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid var(--cl-border);
+    border-top-color: var(--cl-brand);
+    border-radius: var(--cl-radius-full);
+    animation: inline-edit-spin 0.8s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  &__sr {
+    @include m.visually-hidden;
+  }
+
+  &__error {
+    @include m.flex-row(1);
+    font-size: var(--cl-font-small);
+    color: var(--cl-danger-text);
+  }
+
+  &__editor {
+    position: relative;
+    @include m.flex-column(1);
+    min-width: 12rem;
+    max-width: 100%;
+  }
+
+  &__control {
+    width: 100%;
+  }
+
+  // The select keeps its own inline-flex layout, stretched to the editor width.
+  p-select#{&}__control {
+    display: flex;
+  }
+
+  // The hint floats under the editor (in the overlay container) so opening it does not push the content below.
+  &__hint {
+    margin: 0;
+    padding: var(--cl-space-1) var(--cl-space-2);
+    border-radius: var(--cl-radius-sm);
+    background: var(--cl-bg-elevated);
+    box-shadow: var(--cl-elev-raised);
+    white-space: nowrap;
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+  }
+}
+
+@keyframes inline-edit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

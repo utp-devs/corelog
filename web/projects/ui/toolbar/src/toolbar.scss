@@ -1,0 +1,90 @@
+@use '../../styles/mixins' as m;
+@use '../../field-row/src/control' as c;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.toolbar {
+  @include m.cluster(3, center, space-between);
+  min-width: 0;
+  padding: var(--cl-space-2) 0;
+
+  &--sticky {
+    position: sticky;
+    top: var(--cl-topbar-h);
+    z-index: var(--cl-z-header);
+    background: var(--cl-bg-page);
+  }
+
+  &__left,
+  &__right,
+  &__secondary {
+    @include m.cluster(2);
+    min-width: 0;
+  }
+
+  &__left {
+    flex: 1 1 auto;
+  }
+
+  &__right {
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+
+  // Projected children wrap their label instead of being cut when the bar is narrow.
+  &__left > *,
+  &__right > *,
+  &__secondary > *,
+  &__menu > * {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__more {
+    position: relative;
+    display: inline-flex;
+  }
+
+  &__more-button {
+    @include m.flex-row(2);
+    max-width: 100%;
+    min-height: var(--cl-control-h-md);
+    padding: 0 var(--cl-space-3);
+    border: 1px solid var(--cl-border-strong);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-bg-surface);
+    color: var(--cl-text);
+    font: inherit;
+    font-weight: var(--cl-btn-weight);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cl-bg-hover);
+    }
+
+    &:focus-visible {
+      @include c.focus-ring;
+    }
+  }
+
+  &__more-icon {
+    @include c.control-icon;
+  }
+
+  &__menu {
+    @include m.flex-column(1);
+    min-width: var(--cl-menu-w-min);
+    max-width: min(var(--cl-menu-w), calc(100vw - var(--cl-space-4)));
+    max-height: calc(100vh - var(--cl-space-4));
+    overflow-y: auto;
+    padding: var(--cl-space-2);
+    border: 1px solid var(--cl-divider);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-bg-elevated);
+    box-shadow: var(--cl-elev-overlay);
+  }
+}

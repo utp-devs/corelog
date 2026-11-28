@@ -1,0 +1,87 @@
+@if (accessVariant(); as variant) {
+  <app-page-container variant="wide" pageName="sprints" [fill]="true">
+    <app-error-page [variant]="variant" [framed]="true" />
+  </app-page-container>
+} @else {
+  <app-page-container variant="wide" pageName="sprints" [ready]="ready()" [fill]="isEmpty()">
+    <app-page-header
+      title="Sprints"
+      subtitle="Consulta los sprints del proyecto y sus informes. Se planifican desde el backlog."
+    />
+    <app-archived-notice />
+
+    @if (failed()) {
+      <app-error-state [message]="loadErrorMessage" [canRetry]="true" (retry)="retry()" />
+    } @else if (!ready()) {
+      <app-loading-skeleton variant="detail" [rows]="6" />
+    } @else if (isEmpty()) {
+      <div class="project-sprints__empty">
+        <app-empty-state
+          image="empty-issues"
+          title="Aún no hay sprints"
+          description="Crea el primero desde el backlog y planifica su trabajo."
+        >
+          <a action class="project-sprints__link" [routerLink]="backlogPath()">Ir al backlog</a>
+        </app-empty-state>
+      </div>
+    } @else {
+      <div class="project-sprints">
+        @for (group of groups(); track group.status) {
+          <section class="project-sprints__group" [attr.aria-label]="group.title">
+            <h2 class="project-sprints__group-title">{{ group.title }}</h2>
+            <ul class="project-sprints__list">
+              @for (sprint of group.sprints; track sprint.id) {
+                <li class="project-sprints__item" [attr.data-testid]="'sprint-' + sprint.id">
+                  <div class="project-sprints__main">
+                    <div class="project-sprints__line">
+                      <span class="project-sprints__name">{{ sprint.name }}</span>
+                      <app-lozenge [tone]="tone(sprint.status)">{{
+                        statusLabel(sprint.status)
+                      }}</app-lozenge>
+                    </div>
+                    <p class="project-sprints__meta">
+                      {{ dates(sprint) }}
+                      @if (points(sprint)) {
+                        · {{ points(sprint) }}
+                      }
+                    </p>
+                    @if (sprint.goal) {
+                      <p class="project-sprints__goal">{{ sprint.goal }}</p>
+                    }
+                  </div>
+                  <div class="project-sprints__links">
+                    @if (sprint.status === 'planned') {
+                      <a class="project-sprints__link" [routerLink]="backlogPath()">Planificar</a>
+                    } @else {
+                      @if (sprint.status === 'active') {
+                        <a class="project-sprints__link" [routerLink]="boardPath()">Ver tablero</a>
+                      }
+                      <a
+                        class="project-sprints__link"
+                        [routerLink]="reportPath(sprint)"
+                        [attr.data-testid]="'sprint-report-link-' + sprint.id"
+                      >
+                        Ver informe
+                      </a>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (velocityLabels().length > 0) {
+          <app-chart-card
+            title="Velocidad"
+            description="Puntos completados por los últimos sprints cerrados."
+            chartType="bar"
+            [labels]="velocityLabels()"
+            [series]="velocitySeries()"
+            [table]="velocityTable()"
+          />
+        }
+      </div>
+    }
+  </app-page-container>
+}

@@ -1,0 +1,46 @@
+@use '../../styles/mixins' as m;
+@use '../../field-row/src/control' as c;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.search-input {
+  position: relative;
+  @include m.flex-row;
+  // A search field never gets narrower than a readable placeholder.
+  min-width: min(100%, 16rem);
+
+  &__icon {
+    position: absolute;
+    left: var(--cl-space-3);
+    @include c.control-icon;
+    color: var(--cl-text-subtle);
+    pointer-events: none;
+  }
+
+  &__field {
+    width: 100%;
+    padding-left: calc(var(--cl-space-3) + 1.125rem + var(--cl-space-2));
+    padding-right: calc(var(--cl-control-h-sm) + var(--cl-space-1));
+    text-overflow: ellipsis;
+  }
+
+  &__clear {
+    @include c.icon-button;
+    position: absolute;
+    right: var(--cl-space-1);
+  }
+
+  &--compact &__field {
+    min-height: var(--cl-control-h-sm);
+  }
+
+  &--compact &__clear {
+    width: calc(var(--cl-control-h-sm) - var(--cl-space-2));
+    min-width: 0;
+    height: calc(var(--cl-control-h-sm) - var(--cl-space-2));
+    min-height: 0;
+  }
+}

@@ -1,0 +1,169 @@
+<div
+  class="rich-text-editor__root"
+  [class.rich-text-editor__root--disabled]="isDisabled()"
+  [attr.data-dragging]="dragging() ? 'true' : null"
+  (dragover)="onDragOver($event)"
+  (dragleave)="onDragLeave()"
+  (drop)="onDrop($event)"
+>
+  <div class="rich-text-editor__header">
+    @if (mode() === 'write') {
+      <div class="rich-text-editor__toolbar" role="toolbar" aria-label="Formato del texto">
+        @for (group of toolGroups(); track group.name) {
+          <div class="rich-text-editor__group" role="group" [attr.aria-label]="group.name">
+            @for (btn of group.buttons; track btn.action) {
+              <button
+                type="button"
+                class="rich-text-editor__tool"
+                [attr.aria-label]="btn.label"
+                [appTooltip]="btn.label"
+                [disabled]="toolDisabled(btn.action)"
+                (click)="runTool(btn.action)"
+              >
+                <i [class]="btn.icon + ' rich-text-editor__tool-icon'" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+        }
+        <input
+          #fileInput
+          type="file"
+          class="rich-text-editor__file"
+          [accept]="acceptedTypes"
+          aria-label="Seleccionar imagen"
+          tabindex="-1"
+          (change)="onFileChange($event)"
+        />
+      </div>
+    }
+    <div class="rich-text-editor__modes">
+      <button
+        type="button"
+        class="rich-text-editor__mode"
+        [attr.aria-pressed]="mode() === 'write'"
+        (click)="setMode('write')"
+      >
+        <i class="pi pi-pencil rich-text-editor__mode-icon" aria-hidden="true"></i>
+        Escribir
+      </button>
+      <button
+        type="button"
+        class="rich-text-editor__mode"
+        [attr.aria-pressed]="mode() === 'preview'"
+        (click)="setMode('preview')"
+      >
+        <i class="pi pi-eye rich-text-editor__mode-icon" aria-hidden="true"></i>
+        Vista previa
+      </button>
+    </div>
+  </div>
+
+  @if (mode() === 'write') {
+    <div class="rich-text-editor__area" cdkOverlayOrigin #origin="cdkOverlayOrigin">
+      <textarea
+        #textarea
+        [id]="id"
+        class="rich-text-editor__textarea"
+        [attr.rows]="minRows()"
+        [value]="value()"
+        [placeholder]="placeholder()"
+        [disabled]="isDisabled()"
+        [attr.aria-label]="ariaLabel()"
+        aria-multiline="true"
+        [attr.aria-keyshortcuts]="submittable() ? 'Control+Enter' : null"
+        [attr.aria-autocomplete]="popup() ? 'list' : null"
+        [attr.aria-controls]="showListbox() ? listboxId : null"
+        [attr.aria-activedescendant]="activeOptionId()"
+        (input)="onInput($event)"
+        (keydown)="onKeyDown($event)"
+        (paste)="onPaste($event)"
+        (mouseup)="onResizeEnd($event)"
+        (blur)="onBlur()"
+      ></textarea>
+      <ng-template
+        cdkConnectedOverlay
+        [cdkConnectedOverlayOrigin]="origin"
+        [cdkConnectedOverlayOpen]="showListbox()"
+        [cdkConnectedOverlayPositions]="listPositions"
+        [cdkConnectedOverlayScrollStrategy]="scrollStrategy"
+        [cdkConnectedOverlayPush]="true"
+        [cdkConnectedOverlayViewportMargin]="8"
+        (detach)="onListDetach()"
+      >
+        <ul
+          [id]="listboxId"
+          class="rich-text-editor__listbox"
+          role="listbox"
+          [attr.aria-label]="pickerLabel()"
+        >
+          @if (pickerLoading()) {
+            <li class="rich-text-editor__loading">Buscando…</li>
+          }
+          @for (item of currentItems(); track item.id; let i = $index) {
+            <li
+              [id]="optionId(i)"
+              class="rich-text-editor__option"
+              [class.rich-text-editor__option--active]="i === activeIndex()"
+              role="option"
+              [attr.aria-selected]="i === activeIndex()"
+              (mousedown)="$event.preventDefault(); pickItem(item)"
+            >
+              @if (item.userId) {
+                <span class="rich-text-editor__option-visual" aria-hidden="true">
+                  <app-avatar
+                    [id]="item.userId"
+                    [name]="item.label"
+                    [src]="item.avatarUrl"
+                    [size]="24"
+                  />
+                </span>
+              }
+              <span class="rich-text-editor__option-text">
+                <span
+                  class="rich-text-editor__option-label"
+                  [class.rich-text-editor__option-label--key]="!item.userId"
+                  >{{ item.label }}</span
+                >
+                @if (item.detail) {
+                  <span class="rich-text-editor__option-detail">{{ item.detail }}</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </ng-template>
+    </div>
+  } @else {
+    <div class="rich-text-editor__preview" role="region" aria-label="Vista previa">
+      @if (value().trim()) {
+        <app-rich-text-view [value]="value()" />
+      } @else {
+        <span class="rich-text-editor__empty">Nada que previsualizar.</span>
+      }
+    </div>
+  }
+
+  @if (uploading() || uploadError() || submittable()) {
+    <div class="rich-text-editor__footer">
+      <span class="rich-text-editor__feedback">
+        @if (uploading()) {
+          <span role="status">Subiendo imagen…</span>
+        }
+        @if (uploadError(); as error) {
+          <span role="alert" class="rich-text-editor__error">
+            <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+            {{ error }}
+          </span>
+        }
+      </span>
+      @if (submittable()) {
+        <span class="rich-text-editor__hint">
+          <kbd class="rich-text-editor__key">Ctrl</kbd>+<kbd class="rich-text-editor__key"
+            >Enter</kbd
+          >
+          para enviar
+        </span>
+      }
+    </div>
+  }
+</div>

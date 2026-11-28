@@ -1,0 +1,124 @@
+<div
+  class="user-picker"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  [class.user-picker--open]="open()"
+  [class.user-picker--disabled]="disabled()"
+  [attr.title]="disabled() ? disabledReason() : null"
+>
+  @if (selected(); as user) {
+    <span class="user-picker__selected-avatar" aria-hidden="true">
+      <app-avatar [id]="user.id" [name]="user.name" [src]="user.avatarUrl" [size]="24" />
+    </span>
+  } @else {
+    <i class="pi pi-user user-picker__placeholder-icon" aria-hidden="true"></i>
+  }
+  <input
+    #field
+    type="text"
+    class="user-picker__input"
+    role="combobox"
+    autocomplete="off"
+    aria-autocomplete="list"
+    aria-haspopup="listbox"
+    [attr.aria-label]="accessibleName()"
+    [attr.aria-expanded]="open() ? 'true' : 'false'"
+    [attr.aria-controls]="open() ? listboxId : null"
+    [attr.aria-activedescendant]="activeOptionId()"
+    [attr.aria-busy]="loading() ? 'true' : null"
+    [placeholder]="placeholder()"
+    [value]="text()"
+    [disabled]="disabled()"
+    (input)="onInput($event)"
+    (focus)="onFocus()"
+    (click)="onClick()"
+    (keydown)="onKeyDown($event)"
+  />
+  @if (canClear()) {
+    <button
+      type="button"
+      class="user-picker__button"
+      aria-label="Quitar selección"
+      title="Quitar selección"
+      tabindex="-1"
+      (click)="clear()"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  }
+  <button
+    type="button"
+    class="user-picker__button"
+    aria-label="Mostrar personas"
+    title="Mostrar personas"
+    tabindex="-1"
+    aria-haspopup="listbox"
+    [attr.aria-expanded]="open() ? 'true' : 'false'"
+    [disabled]="disabled()"
+    (click)="toggle()"
+  >
+    <i class="pi pi-chevron-down user-picker__chevron" aria-hidden="true"></i>
+  </button>
+
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="origin"
+    [cdkConnectedOverlayOpen]="open()"
+    [cdkConnectedOverlayPositions]="positions"
+    [cdkConnectedOverlayScrollStrategy]="scrollStrategy"
+    [cdkConnectedOverlayWidth]="panelWidth()"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="8"
+    (overlayOutsideClick)="onOutsideClick($event)"
+    (detach)="onDetach()"
+  >
+    <div class="user-picker__panel">
+      @if (loading()) {
+        <p class="user-picker__status" role="status">
+          <span class="user-picker__spinner" aria-hidden="true"></span>
+          Buscando personas…
+        </p>
+      }
+      @if (suggestions().length > 0) {
+        <ul
+          class="user-picker__list"
+          role="listbox"
+          [attr.id]="listboxId"
+          [attr.aria-label]="accessibleName()"
+        >
+          @for (user of suggestions(); track user.id; let i = $index) {
+            <li
+              class="user-picker__option"
+              role="option"
+              [class.user-picker__option--active]="i === active()"
+              [class.user-picker__option--selected]="user.id === value()"
+              [attr.id]="optionId(i)"
+              [attr.aria-selected]="user.id === value() ? 'true' : 'false'"
+              (mousedown)="$event.preventDefault()"
+              (click)="choose(user)"
+              (mousemove)="active.set(i)"
+            >
+              <span class="user-picker__option-avatar" aria-hidden="true">
+                <app-avatar [id]="user.id" [name]="user.name" [src]="user.avatarUrl" [size]="24" />
+              </span>
+              <span class="user-picker__option-text">
+                <span class="user-picker__option-name">{{ user.name }}</span>
+                @if (user.email) {
+                  <span class="user-picker__option-email">{{ user.email }}</span>
+                }
+              </span>
+              @if (user.id === value()) {
+                <i class="pi pi-check user-picker__check" aria-hidden="true"></i>
+              }
+            </li>
+          }
+        </ul>
+      } @else if (showEmpty()) {
+        <p class="user-picker__status" role="status">
+          <i class="pi pi-search" aria-hidden="true"></i>
+          Sin resultados
+        </p>
+      }
+    </div>
+  </ng-template>
+</div>

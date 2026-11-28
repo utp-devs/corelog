@@ -1,0 +1,67 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--cl-radius-full);
+  font-weight: var(--cl-weight-semibold);
+  letter-spacing: 0;
+  line-height: 1;
+  object-fit: cover;
+  user-select: none;
+
+  /* Initials are drawn from the attribute: the accessible name comes from the label, never from this text. */
+  &[data-initials]::before {
+    content: attr(data-initials);
+  }
+
+  &--size-16 {
+    width: var(--cl-space-4);
+    height: var(--cl-space-4);
+    font-size: var(--cl-font-caption);
+  }
+
+  &--size-20 {
+    width: var(--cl-space-5);
+    height: var(--cl-space-5);
+    font-size: var(--cl-font-caption);
+  }
+
+  &--size-24 {
+    width: var(--cl-space-6);
+    height: var(--cl-space-6);
+    font-size: var(--cl-font-caption);
+  }
+
+  &--size-32 {
+    width: var(--cl-space-8);
+    height: var(--cl-space-8);
+    font-size: var(--cl-font-small);
+  }
+
+  &--size-40 {
+    width: var(--cl-space-10);
+    height: var(--cl-space-10);
+    font-size: var(--cl-font-body);
+  }
+
+  &--size-64 {
+    width: var(--cl-space-16);
+    height: var(--cl-space-16);
+    font-size: var(--cl-font-h3);
+  }
+
+  @for $i from 1 through 10 {
+    &--tone-#{$i} {
+      background: var(--cl-avatar-#{$i});
+      color: var(--cl-avatar-#{$i}-text);
+    }
+  }
+}

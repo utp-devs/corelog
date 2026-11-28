@@ -1,0 +1,106 @@
+@use '../../styles/mixins' as m;
+@use './icon-button' as ib;
+@use './menu' as menu;
+
+.notifications-bell {
+  &__button {
+    @include ib.icon-button;
+  }
+
+  &__panel {
+    @include m.flex-column(2);
+    /* The popover adds its own padding and caps its width at the popover token. */
+    width: calc(var(--cl-popover-w) - 2 * var(--cl-space-4));
+    max-width: calc(100vw - var(--cl-space-12));
+    max-height: 26rem;
+    overflow-y: auto;
+  }
+
+  &__header {
+    @include m.flex-row(2, center, space-between);
+  }
+
+  &__heading {
+    font-weight: var(--cl-weight-semibold);
+    color: var(--cl-text);
+  }
+
+  &__link {
+    min-height: var(--cl-control-h-sm);
+    padding: 0 var(--cl-space-2);
+    border: 0;
+    border-radius: var(--cl-radius-sm);
+    background: transparent;
+    color: var(--cl-brand);
+    font: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      color: var(--cl-text-disabled);
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    @media (pointer: coarse) {
+      min-height: var(--cl-control-h-lg);
+    }
+  }
+
+  &__empty {
+    @include menu.menu-empty;
+  }
+
+  &__list {
+    @include menu.menu-list;
+    @include m.flex-column(1);
+  }
+
+  &__item {
+    @include menu.menu-item;
+    padding: var(--cl-space-2) var(--cl-space-3);
+
+    &--unread {
+      background: var(--cl-brand-subtle);
+      font-weight: var(--cl-weight-semibold);
+    }
+  }
+
+  &__icon {
+    margin-inline-end: var(--cl-space-2);
+    color: var(--cl-danger-text);
+  }
+
+  &__actions {
+    @include m.cluster(2);
+    padding: var(--cl-space-1) var(--cl-space-3) var(--cl-space-2);
+  }
+
+  &__action {
+    min-height: var(--cl-control-h-sm);
+    padding: 0 var(--cl-space-3);
+    border: 1px solid var(--cl-brand);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-bg-surface);
+    color: var(--cl-brand);
+    font: inherit;
+    cursor: pointer;
+
+    &--danger {
+      border-color: var(--cl-danger);
+      color: var(--cl-danger-text);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    @media (pointer: coarse) {
+      min-height: var(--cl-control-h-lg);
+    }
+  }
+}

@@ -21,11 +21,43 @@ import (
 )
 
 type memoryUserRepo struct {
-	users map[uuid.UUID]*domain.User
+	users       map[uuid.UUID]*domain.User
+	memberships map[uuid.UUID]map[uuid.UUID]string // org -> user -> role
 }
 
 func newMemoryUserRepo() *memoryUserRepo {
-	return &memoryUserRepo{users: make(map[uuid.UUID]*domain.User)}
+	return &memoryUserRepo{
+		users:       make(map[uuid.UUID]*domain.User),
+		memberships: make(map[uuid.UUID]map[uuid.UUID]string),
+	}
+}
+
+func (r *memoryUserRepo) RecordLogin(_ context.Context, userID uuid.UUID, at time.Time) error {
+	u, ok := r.users[userID]
+	if !ok {
+		return domain.ErrUserNotFound
+	}
+	u.LastLoginAt = &at
+	return nil
+}
+
+func (r *memoryUserRepo) FindOrganizationRole(_ context.Context, orgID, userID uuid.UUID) (string, bool, error) {
+	role, ok := r.memberships[orgID][userID]
+	return role, ok, nil
+}
+
+func (r *memoryUserRepo) SearchOrganizationMembers(_ context.Context, filter userport.OrganizationSearchFilter) ([]*domain.User, error) {
+	var list []*domain.User
+	for id, role := range r.memberships[filter.OrganizationID] {
+		if filter.ActorIsGuest && role == "guest" {
+			continue
+		}
+		if u, ok := r.users[id]; ok {
+			copied := *u
+			list = append(list, &copied)
+		}
+	}
+	return list, nil
 }
 
 func (r *memoryUserRepo) Save(_ context.Context, u *domain.User) error {
@@ -110,7 +142,7 @@ func TestUserHTTP_Register(t *testing.T) {
 	router, _, _ := setupUserRouter()
 
 	t.Run("returns 201 on valid registration", func(t *testing.T) {
-		body := `{"name":"Alice","email":"alice@example.com","password":"securepassword123"}`
+		body := `{"name":"Alice","email":"alice@example.com","password":"Secure-Pass-123x","password_confirmation":"Secure-Pass-123x"}`
 		req := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
@@ -123,7 +155,7 @@ func TestUserHTTP_Register(t *testing.T) {
 	})
 
 	t.Run("returns 422 on validation error", func(t *testing.T) {
-		body := `{"name":"","email":"invalid-email","password":"123"}`
+		body := `{"name":"","email":"invalid-email","password":"123","password_confirmation":"123"}`
 		req := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
@@ -136,7 +168,7 @@ func TestUserHTTP_Register(t *testing.T) {
 	})
 
 	t.Run("returns 409 on duplicate email", func(t *testing.T) {
-		body := `{"name":"Alice","email":"alice@example.com","password":"securepassword123"}`
+		body := `{"name":"Alice","email":"alice@example.com","password":"Secure-Pass-123x","password_confirmation":"Secure-Pass-123x"}`
 		req := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
@@ -153,13 +185,13 @@ func TestUserHTTP_Login(t *testing.T) {
 	router, _, _ := setupUserRouter()
 
 	// Seed user
-	regBody := `{"name":"Bob","email":"bob@example.com","password":"password123"}`
+	regBody := `{"name":"Bob","email":"bob@example.com","password":"Tr1cky-Pass9x","password_confirmation":"Tr1cky-Pass9x"}`
 	regReq := httptest.NewRequest(http.MethodPost, "/auth/register", bytes.NewBufferString(regBody))
 	regReq.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(httptest.NewRecorder(), regReq)
 
 	t.Run("returns 200 with JWT token on valid credentials", func(t *testing.T) {
-		body := `{"email":"bob@example.com","password":"password123"}`
+		body := `{"email":"bob@example.com","password":"Tr1cky-Pass9x"}`
 		req := httptest.NewRequest(http.MethodPost, "/auth/login", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
@@ -201,7 +233,7 @@ func TestUserHTTP_AuthAndRoles(t *testing.T) {
 	router, jwtSecret, repo := setupUserRouter()
 
 	adminUser, _ := domain.NewUser("Admin", "admin@example.com", "hash", domain.RoleAdmin)
-	requesterUser, _ := domain.NewUser("Requester", "req@example.com", "hash", domain.RoleRequester)
+	requesterUser, _ := domain.NewUser("Requester", "req@example.com", "hash", domain.RoleUser)
 	_ = repo.Save(context.Background(), adminUser)
 	_ = repo.Save(context.Background(), requesterUser)
 

@@ -1,0 +1,52 @@
+@use '../shared/auth-page' as a;
+
+.login-page {
+  &__form {
+    @include a.form;
+  }
+
+  &__input {
+    @include a.input;
+  }
+
+  &__link {
+    min-height: var(--cl-control-h-md);
+    border: 0;
+    background: transparent;
+    color: var(--cl-brand);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      box-shadow: var(--cl-shadow-focus);
+      outline: none;
+    }
+  }
+
+  &__forgot {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-end;
+    min-height: var(--cl-control-h-md);
+    color: var(--cl-brand);
+    font-size: var(--cl-font-body);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      box-shadow: var(--cl-shadow-focus);
+      outline: none;
+    }
+  }
+
+  &__submit {
+    @include a.submit;
+  }
+}

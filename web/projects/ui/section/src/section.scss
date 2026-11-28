@@ -1,0 +1,103 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:host(.fill-host) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--cl-border);
+  border-radius: var(--cl-radius-lg);
+  background: var(--cl-bg-surface);
+  box-shadow: var(--cl-elev-raised);
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cl-space-3);
+    padding: var(--cl-space-4) var(--cl-space-4) 0;
+  }
+
+  &__title-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cl-space-1);
+    min-width: 0;
+  }
+
+  /* Card titles are 16px semibold, clearly below the 24px page title. */
+  &__title {
+    margin: 0;
+    font-size: var(--cl-font-body-strong);
+    font-weight: var(--cl-weight-semibold);
+    line-height: var(--cl-lh-tight);
+    color: var(--cl-text);
+  }
+
+  &__description {
+    margin: 0;
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+  }
+
+  /* Actions sit at the end of the header and wrap under the title on narrow screens. */
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cl-space-2);
+    margin-inline-start: auto;
+
+    > * {
+      max-width: 100%;
+    }
+
+    @media (max-width: 767.98px) {
+      width: 100%;
+      margin-inline-start: 0;
+    }
+  }
+
+  &__body {
+    min-width: 0;
+    padding: var(--cl-space-4);
+
+    &--flush {
+      padding: 0;
+    }
+
+    /* Filled body: a flex column that takes the remaining height, its children may shrink. */
+    &--grow {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+
+      > * {
+        min-width: 0;
+      }
+    }
+  }
+
+  &__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cl-space-3);
+    padding: var(--cl-space-3) var(--cl-space-4);
+    border-top: 1px solid var(--cl-divider);
+    background: var(--cl-bg-sunken);
+  }
+}

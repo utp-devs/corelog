@@ -1,0 +1,109 @@
+:host {
+  display: block;
+}
+
+.page-header {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--cl-space-3) var(--cl-space-4);
+  padding-bottom: var(--cl-space-4);
+  border-bottom: 1px solid var(--cl-divider);
+
+  &__heading {
+    position: relative;
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+
+  /* The page title (24px bold) always outranks card titles (16px semibold). */
+  &__title {
+    margin: 0;
+    font-size: var(--cl-font-h2);
+    font-weight: 700;
+    line-height: var(--cl-lh-tight);
+    letter-spacing: -0.01em;
+    color: var(--cl-text);
+    overflow-wrap: anywhere;
+  }
+
+  &__subtitle {
+    margin: var(--cl-space-1) 0 0;
+    font-size: var(--cl-font-body);
+    color: var(--cl-text-subtle);
+  }
+
+  &__actions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cl-space-2);
+
+    > * {
+      max-width: 100%;
+    }
+
+    @media (max-width: 767.98px) {
+      width: 100%;
+    }
+  }
+
+  /* Banner strip: the photograph fills the header under a dark gradient and the text is white. Colors come from
+     the media tokens (same in both themes). Without the image the navy background keeps the text legible. */
+  &--banner {
+    overflow: hidden;
+    align-items: flex-end;
+    box-sizing: border-box;
+    min-height: var(--cl-banner-h);
+    padding: var(--cl-space-6);
+    border-bottom: 0;
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-media-fallback);
+
+    @media (max-width: 767.98px) {
+      padding: var(--cl-space-4);
+    }
+
+    .page-header__title {
+      color: var(--cl-media-text);
+    }
+
+    .page-header__subtitle {
+      color: var(--cl-media-text-subtle);
+    }
+
+    /* Actions keep their own surface so buttons look the same as on a plain page in both themes. */
+    .page-header__actions {
+      padding: var(--cl-space-2);
+      border-radius: var(--cl-radius-md);
+      background: var(--cl-bg-surface);
+      box-shadow: var(--cl-elev-raised);
+
+      @media (max-width: 767.98px) {
+        width: auto;
+      }
+    }
+  }
+
+  &__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 40%;
+  }
+
+  &__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      var(--cl-media-scrim-strong) 0%,
+      var(--cl-media-scrim-soft) 100%
+    );
+  }
+}

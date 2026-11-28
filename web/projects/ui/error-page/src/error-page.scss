@@ -1,0 +1,101 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.error-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60vh;
+
+  /* Inside a page: a surface that fills the free height, so short pages never leave a blank area. */
+  &--framed {
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+    box-shadow: var(--cl-elev-raised);
+  }
+
+  /* Centered column with side margins: it never touches the viewport edges, even on a phone. */
+  &__body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cl-space-3);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 36rem;
+    padding: var(--cl-space-12) var(--cl-gutter);
+    text-align: center;
+  }
+
+  &__image {
+    width: 100%;
+    margin-bottom: var(--cl-space-2);
+  }
+
+  &__code {
+    margin: 0;
+    font-size: var(--cl-font-small);
+    font-weight: var(--cl-weight-semibold);
+    letter-spacing: 0.08em;
+    color: var(--cl-text-subtle);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--cl-font-h2);
+    font-weight: 700;
+    line-height: var(--cl-lh-tight);
+    color: var(--cl-text);
+  }
+
+  &__description {
+    margin: 0;
+    max-width: 30rem;
+    font-size: var(--cl-font-body);
+    color: var(--cl-text-subtle);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cl-space-2);
+    margin-top: var(--cl-space-2);
+  }
+
+  &__primary {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--cl-control-h-md);
+    padding: 0 var(--cl-space-4);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-brand);
+    color: var(--cl-text-on-brand);
+    font-weight: var(--cl-btn-weight);
+    text-decoration: none;
+
+    &:hover {
+      background: var(--cl-brand-hover);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    @media (max-width: 767.98px) {
+      height: var(--cl-control-h-lg);
+    }
+  }
+}

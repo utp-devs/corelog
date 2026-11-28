@@ -1,0 +1,19 @@
+@use '../../styles/mixins' as m;
+
+:host {
+  display: inline-flex;
+}
+
+.issue-type-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cl-space-1);
+
+  &__glyph {
+    font-size: var(--cl-font-body);
+  }
+
+  &__hidden-label {
+    @include m.visually-hidden;
+  }
+}

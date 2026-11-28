@@ -9,11 +9,12 @@
 /internal/ @jhonsferg @eltiton0-0
 /migrations/ @jhonsferg @eltiton0-0
 
-# Frontend: React application.
-/ui/ @jhonsferg @DalethCorreaAngeles
+# Frontend: Angular workspace.
+/web/ @jhonsferg @DalethCorreaAngeles
 
 # Deployment and local setup.
 /docker/ @jhonsferg @tk27jp
+/deploy/ @jhonsferg @tk27jp
 /scripts/ @jhonsferg @tk27jp
 /docker-compose.yaml @jhonsferg @tk27jp
 /Makefile @jhonsferg @tk27jp

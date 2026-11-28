@@ -1,0 +1,36 @@
+@use '../../styles/mixins' as m;
+@use './icon-button' as ib;
+@use './menu' as menu;
+
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+.help-menu {
+  &__trigger {
+    @include ib.icon-button;
+  }
+
+  &__item {
+    @include menu.menu-item;
+  }
+
+  &__icon {
+    @include menu.menu-icon;
+  }
+
+  &__label {
+    @include m.truncate;
+  }
+
+  &__trail {
+    @include menu.menu-trail;
+    font: inherit;
+    font-size: var(--cl-font-small);
+  }
+
+  &__separator {
+    @include menu.menu-separator;
+  }
+}

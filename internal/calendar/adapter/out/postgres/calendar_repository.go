@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -13,8 +14,16 @@ import (
 )
 
 // CalendarRepository lee hitos de sprints e incidencias. Es solo lectura: no guarda estado propio.
+// querier is what the repository needs of the database handle; *sqlx.DB satisfies it.
+type querier interface {
+	GetContext(ctx context.Context, dest any, query string, args ...any) error
+	SelectContext(ctx context.Context, dest any, query string, args ...any) error
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	BeginTxx(ctx context.Context, opts *sql.TxOptions) (*sqlx.Tx, error)
+}
+
 type CalendarRepository struct {
-	db *sqlx.DB
+	db querier
 }
 
 func NewCalendarRepository(db *sqlx.DB) *CalendarRepository {
@@ -36,15 +45,18 @@ func (r *CalendarRepository) Events(ctx context.Context, projectID uuid.UUID, fr
 	const query = `
 		SELECT 'sprint_start' AS kind, id AS source_id, name AS title, start_date AS day
 		FROM sprints
-		WHERE project_id = $1 AND start_date BETWEEN $2::date AND $3::date
+		WHERE project_id = $1 AND deleted_at IS NULL AND start_date BETWEEN $2::date AND $3::date
+		  AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL)
 		UNION ALL
 		SELECT 'sprint_end', id, name, end_date
 		FROM sprints
-		WHERE project_id = $1 AND end_date BETWEEN $2::date AND $3::date
+		WHERE project_id = $1 AND deleted_at IS NULL AND end_date BETWEEN $2::date AND $3::date
+		  AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL)
 		UNION ALL
-		SELECT 'issue_due', id, title, (due_date)::date
+		SELECT 'issue_due', id, summary, (due_date)::date
 		FROM issues
-		WHERE project_id = $1 AND (due_date)::date BETWEEN $2::date AND $3::date
+		WHERE project_id = $1 AND (due_date)::date BETWEEN $2::date AND $3::date AND deleted_at IS NULL
+		  AND EXISTS (SELECT 1 FROM projects p WHERE p.id = $1 AND p.deleted_at IS NULL)
 		ORDER BY day, kind, title`
 
 	var rows []eventRow

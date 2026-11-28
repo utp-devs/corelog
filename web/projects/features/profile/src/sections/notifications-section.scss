@@ -1,0 +1,65 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notifications-section {
+  &__row {
+    @include m.flex-row(4, center, space-between);
+    flex-wrap: wrap;
+    min-width: 0;
+
+    & + & {
+      margin-block-start: var(--cl-space-5);
+      padding-block-start: var(--cl-space-5);
+      border-block-start: 1px solid var(--cl-border);
+    }
+  }
+
+  &__select {
+    min-width: 12rem;
+  }
+
+  &__text {
+    @include m.flex-column(1);
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  &__title {
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  &__hint,
+  &__status {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+
+  &__status,
+  &__error {
+    margin-block-start: var(--cl-space-3);
+  }
+
+  &__control {
+    @include m.flex-row(3);
+  }
+
+  &__loading {
+    @include m.flex-row(2);
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+  }
+
+  &__error {
+    margin-inline: 0;
+    margin-block-end: 0;
+    color: var(--cl-danger-text);
+    overflow-wrap: anywhere;
+  }
+}

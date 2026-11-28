@@ -1,0 +1,372 @@
+@if (showSkeleton()) {
+  <app-page-container variant="wide" pageName="issue-detail" [ready]="false">
+    <app-loading-skeleton variant="detail" />
+  </app-page-container>
+} @else if (showError()) {
+  <app-page-container variant="wide" pageName="issue-detail" [ready]="true" [fill]="true">
+    <app-section ariaLabel="Error de la incidencia" [fill]="true">
+      <app-error-state [status]="errorStatus()" [canRetry]="canRetryLoad()" (retry)="retry()" />
+    </app-section>
+    <div class="issue-detail__back-row">
+      <p-button
+        label="Volver a incidencias"
+        severity="secondary"
+        [outlined]="true"
+        class="touch-target"
+        (onClick)="back()"
+      />
+    </div>
+  </app-page-container>
+} @else {
+  @for (selected of detailItems(); track selected.id) {
+    <ng-template #detailsCards>
+      <app-section title="Detalles">
+        <div class="issue-detail__fields">
+          <app-field-row label="Estado">
+            <app-status-tag [status]="selected.status" [workflowStatus]="selected.workflowStatus" />
+          </app-field-row>
+
+          <app-field-row label="Prioridad">
+            <div class="issue-detail__priority">
+              <app-catalog-icon
+                class="issue-detail__priority-icon"
+                [icon]="selected.priority.icon"
+                [color]="selected.priority.color"
+              />
+              <app-inline-edit
+                label="Prioridad"
+                type="select"
+                appearance="field"
+                [value]="selected.priority.id"
+                [options]="priorityOptions()"
+                [locked]="archived()"
+                [disabledReason]="archivedReason"
+                [onSave]="savePriority"
+              />
+            </div>
+          </app-field-row>
+
+          <app-field-row
+            label="Responsable"
+            [disabledReason]="
+              canChangeAssignee() ? undefined : archived() ? archivedReason : noAssignPermission
+            "
+          >
+            <app-user-picker
+              ariaLabel="Responsable"
+              [users]="assigneeUsers()"
+              [value]="selected.assigneeId ?? undefined"
+              [allowClear]="false"
+              [loading]="teammates.loading() || names.isLoading() || assigning()"
+              [disabled]="assigning() || !canChangeAssignee()"
+              [disabledReason]="archived() ? archivedReason : noAssignPermission"
+              placeholder="Sin asignar"
+              (valueChange)="assign($event)"
+              (search)="teammates.search($event)"
+            />
+            @if (canAssignToMe() || (canChangeAssignee() && selected.assigneeId)) {
+              <div class="issue-detail__inline-actions">
+                @if (canAssignToMe()) {
+                  <p-button
+                    label="Asignarme a mí"
+                    icon="pi pi-user"
+                    severity="secondary"
+                    size="small"
+                    [text]="true"
+                    class="touch-target"
+                    [disabled]="assigning()"
+                    (onClick)="assignToMe()"
+                  />
+                }
+                @if (canChangeAssignee() && selected.assigneeId) {
+                  <p-button
+                    label="Quitar responsable"
+                    icon="pi pi-times"
+                    severity="secondary"
+                    size="small"
+                    [text]="true"
+                    class="touch-target"
+                    [disabled]="assigning()"
+                    (onClick)="unassign()"
+                  />
+                }
+              </div>
+            }
+            <p role="status" aria-live="polite" class="issue-detail__sr">
+              {{ assignAnnouncement() }}
+            </p>
+          </app-field-row>
+        </div>
+      </app-section>
+
+      <app-section title="Más información">
+        <dl class="issue-detail__facts">
+          <dt>Proyecto</dt>
+          <dd>
+            <a class="issue-detail__link" [routerLink]="projectPath()">{{
+              project()?.name ?? 'Ver el proyecto'
+            }}</a>
+          </dd>
+          @if (selected.resolution; as resolution) {
+            <dt>Resolución</dt>
+            <dd data-testid="issue-resolution">
+              {{ resolution.name }}
+              @if (selected.resolvedAt) {
+                <span class="issue-detail__muted" [appTooltip]="exact(selected.resolvedAt)">
+                  ({{ ago(selected.resolvedAt) }})
+                </span>
+              }
+            </dd>
+          }
+          <dt>Seguimiento</dt>
+          <dd>
+            {{ watcherCount() }}
+            {{ watcherCount() === 1 ? 'persona sigue' : 'personas siguen' }} esta incidencia
+          </dd>
+        </dl>
+      </app-section>
+
+      <app-issue-fields-panel [archived]="archived()" />
+    </ng-template>
+
+    <app-page-container variant="wide" pageName="issue-detail" [ready]="true">
+      <app-archived-notice
+        [archived]="archived()"
+        [projectId]="projectId() ?? null"
+        [canRestore]="canRestoreProject()"
+        (restored)="archived.set(false)"
+      />
+
+      <header class="issue-detail__header">
+        <app-breadcrumbs [items]="breadcrumbs()" />
+        <div class="issue-detail__bar">
+          <app-issue-key
+            [issueKey]="issueKeyOf(selected)"
+            [displayKey]="shortKeyOf(selected)"
+            [href]="pathOf(selected)"
+            [summary]="selected.summary"
+            [type]="selected.issueType"
+            [resolved]="isResolved(selected)"
+          />
+          <div class="issue-detail__actions">
+            @if (currentStatus(); as status) {
+              @if (canTransition() && !transitionsForbidden()) {
+                <app-transition-button
+                  [current]="status"
+                  [transitions]="transitions()"
+                  [loading]="transitionsLoading()"
+                  [error]="transitionsError()"
+                  [busy]="transitionBusy()"
+                  [disabledReason]="archived() ? archivedReason : undefined"
+                  (selected)="onTransitionSelected($event)"
+                  (retry)="loadTransitions()"
+                />
+              } @else {
+                <app-status-tag
+                  [status]="selected.status"
+                  [workflowStatus]="selected.workflowStatus"
+                />
+              }
+            }
+            @if (watcherError(); as message) {
+              <span class="issue-detail__watch-error" role="alert">{{ message }}</span>
+            }
+            <p-button
+              [label]="watcherState()?.isWatching ? 'Dejar de seguir' : 'Seguir incidencia'"
+              [icon]="watcherState()?.isWatching ? 'pi pi-eye-slash' : 'pi pi-eye'"
+              severity="secondary"
+              [outlined]="true"
+              class="touch-target"
+              [loading]="watcherLoading() || watcherBusy()"
+              [disabled]="watcherLoading() || !watcherState()"
+              (onClick)="toggleWatch()"
+            />
+            @if (viewStore.view(); as view) {
+              <p-button
+                icon="pi pi-thumbs-up"
+                severity="secondary"
+                [outlined]="!view.viewerHasVoted"
+                class="touch-target"
+                data-testid="issue-vote"
+                [label]="'' + view.counts.votes"
+                [ariaLabel]="
+                  (view.viewerHasVoted ? 'Quitar mi voto' : 'Votar esta incidencia') +
+                  ', ' +
+                  view.counts.votes +
+                  ' votos'
+                "
+                [appTooltip]="view.viewerHasVoted ? 'Quitar mi voto' : 'Votar esta incidencia'"
+                [disabled]="!canVote() || voteBusy()"
+                (onClick)="toggleVote()"
+              />
+            }
+            <p-button
+              icon="pi pi-link"
+              severity="secondary"
+              [text]="true"
+              class="touch-target"
+              ariaLabel="Copiar enlace"
+              appTooltip="Copiar enlace"
+              (onClick)="copyLink()"
+            />
+            <p-button
+              icon="pi pi-ellipsis-h"
+              severity="secondary"
+              [text]="true"
+              class="touch-target"
+              ariaLabel="Más acciones"
+              appTooltip="Más acciones"
+              (onClick)="actionsMenu.toggle($event)"
+            />
+            <p-menu #actionsMenu [model]="menuItems()" [popup]="true" appendTo="body" />
+          </div>
+        </div>
+        <app-transition-runner
+          [issueId]="selected.id"
+          [expectedStatusId]="selected.workflowStatus?.id"
+          [context]="selected.key + ' · ' + selected.summary"
+          [currentAssigneeId]="selected.assigneeId"
+          (busyChange)="transitionBusy.set($event)"
+          (finished)="onTransitionFinished()"
+          (failed)="onTransitionFailed()"
+        />
+        <h1 class="issue-detail__title">
+          <app-inline-edit
+            class="issue-detail__title-edit"
+            label="Resumen"
+            type="text"
+            [value]="selected.summary"
+            [locked]="archived()"
+            [disabledReason]="archivedReason"
+            [onSave]="saveSummary"
+          />
+        </h1>
+      </header>
+
+      @if (compact()) {
+        <div class="issue-detail__collapsible">
+          <button
+            type="button"
+            class="issue-detail__toggle"
+            aria-controls="issue-detail-details"
+            [attr.aria-expanded]="detailsOpen() ? 'true' : 'false'"
+            (click)="toggleDetails()"
+          >
+            <span>{{ detailsOpen() ? 'Ocultar detalles' : 'Mostrar detalles' }}</span>
+            <i
+              class="pi issue-detail__toggle-icon"
+              [class.pi-chevron-up]="detailsOpen()"
+              [class.pi-chevron-down]="!detailsOpen()"
+              aria-hidden="true"
+            ></i>
+          </button>
+          @if (detailsOpen()) {
+            <div id="issue-detail-details" class="issue-detail__stack">
+              <ng-container [ngTemplateOutlet]="detailsCards" />
+            </div>
+          }
+        </div>
+      }
+
+      <app-issue-description-section
+        [issue]="selected"
+        [saveDetails]="saveDetails"
+        [searchUsers]="mentionSearch"
+        [readOnly]="archived()"
+      />
+
+      <app-section title="Adjuntos">
+        @if (attachmentError(); as message) {
+          <div role="alert">
+            <p-message severity="error" [closable]="false">{{ message }}</p-message>
+          </div>
+        }
+
+        <input
+          #fileInput
+          type="file"
+          class="issue-detail__file"
+          tabindex="-1"
+          aria-hidden="true"
+          (change)="onFileSelected($event)"
+        />
+        <p-button
+          label="Cargar archivo (máximo 10 MB)"
+          icon="pi pi-paperclip"
+          severity="secondary"
+          [outlined]="true"
+          class="touch-target"
+          [disabled]="attachmentsLoading() || archived()"
+          (onClick)="fileInput.click()"
+        />
+
+        @if (attachmentsLoading()) {
+          <app-loading-skeleton variant="card" />
+        } @else if (visibleAttachments().length === 0 && !attachmentError()) {
+          <p class="issue-detail__empty">Aún no hay archivos</p>
+        } @else {
+          <ul class="issue-detail__list">
+            @for (attachment of visibleAttachments(); track attachment.id) {
+              <li class="issue-detail__list-item">
+                <span class="issue-detail__file-info">
+                  <span class="issue-detail__file-name">{{ attachment.fileName }}</span>
+                  <span class="issue-detail__muted">
+                    {{ attachment.contentType }} · {{ sizeInKb(attachment.sizeBytes) }} KB · Subido
+                    por {{ names.nameOf(attachment.uploaderId) }}
+                  </span>
+                </span>
+                <p-button
+                  label="Descargar"
+                  icon="pi pi-download"
+                  severity="secondary"
+                  [outlined]="true"
+                  class="touch-target"
+                  (onClick)="downloadAttachment(attachment)"
+                />
+              </li>
+            }
+          </ul>
+        }
+      </app-section>
+
+      <app-issue-worklogs-section [issueId]="selected.id" [archived]="archived()" />
+
+      <app-issue-relations-section
+        [issueId]="selected.id"
+        [projectId]="selected.projectId"
+        [hierarchyLevel]="selected.issueType.hierarchyLevel"
+        [archived]="archived()"
+        [linkRequest]="linkRequest()"
+      />
+
+      <app-issue-notes-section [issueId]="selected.id" />
+
+      <app-issue-conversation-section [issueId]="selected.id" [archived]="archived()" />
+
+      @if (!compact()) {
+        <div appPageSidebar class="issue-detail__stack">
+          <ng-container [ngTemplateOutlet]="detailsCards" />
+        </div>
+      }
+    </app-page-container>
+
+    @if (viewStore.view(); as view) {
+      <app-issue-operation-dialogs
+        [kind]="operation()"
+        [issue]="view"
+        (closed)="operation.set(null)"
+        (completed)="onOperationDone($event)"
+      />
+    }
+    <app-confirm-modal
+      [open]="deleteOpen()"
+      title="Eliminar incidencia"
+      description="La incidencia dejará de aparecer en listas, tableros y búsquedas."
+      confirmText="Eliminar"
+      [danger]="true"
+      [loading]="deleteBusy()"
+      (confirmed)="confirmDelete()"
+      (cancelled)="deleteOpen.set(false)"
+    />
+  }
+}

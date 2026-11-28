@@ -1,0 +1,44 @@
+@use '../../../../ui/styles/mixins' as m;
+
+.team-form-modal {
+  &__form {
+    @include m.flex-column(4);
+    min-width: 0;
+  }
+
+  &__field {
+    @include m.flex-column(1);
+    min-width: 0;
+  }
+
+  &__label {
+    color: var(--cl-text);
+    font-size: var(--cl-font-body);
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  &__control {
+    width: 100%;
+  }
+
+  &__help {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+    overflow-wrap: anywhere;
+
+    &--error {
+      color: var(--cl-danger-text);
+    }
+  }
+
+  &__alert {
+    padding: var(--cl-space-3);
+    border: 1px solid var(--cl-danger);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-danger-bg);
+    color: var(--cl-danger-text);
+    font-size: var(--cl-font-small);
+    overflow-wrap: anywhere;
+  }
+}

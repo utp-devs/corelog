@@ -1,0 +1,110 @@
+@use '../../styles/mixins' as m;
+@use '../../field-row/src/control' as c;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// Swatches are 32 px; touch screens get the large control height.
+$swatch: var(--cl-space-8);
+
+.color-picker {
+  @include m.flex-column(3);
+
+  &__swatches {
+    @include m.cluster(2);
+  }
+
+  &__swatch {
+    @include m.flex-row(0, center, center);
+    flex: none;
+    width: $swatch;
+    height: $swatch;
+    min-width: $swatch;
+    min-height: $swatch;
+    padding: 0;
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-full);
+    background: var(--color-picker-bg);
+    color: var(--color-picker-fg);
+    cursor: pointer;
+    transition: transform var(--cl-motion-fast) var(--cl-ease);
+
+    &:hover:not(:disabled) {
+      transform: scale(1.08);
+    }
+
+    &:focus-visible {
+      @include c.focus-ring;
+    }
+
+    &:disabled {
+      opacity: var(--cl-disabled-opacity);
+      cursor: not-allowed;
+    }
+
+    &--checked {
+      border-color: var(--color-picker-fg);
+      box-shadow:
+        0 0 0 2px var(--cl-bg-surface),
+        0 0 0 4px var(--color-picker-fg);
+
+      &:focus-visible {
+        @include c.focus-ring;
+      }
+    }
+
+    @media (pointer: coarse) {
+      width: var(--cl-control-h-lg);
+      height: var(--cl-control-h-lg);
+      min-width: var(--cl-control-h-lg);
+      min-height: var(--cl-control-h-lg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &__check {
+    @include c.control-icon;
+    font-size: var(--cl-font-body);
+    width: auto;
+    height: auto;
+  }
+
+  &__custom {
+    @include m.flex-column(1);
+    max-width: 15rem;
+  }
+
+  &__custom-label {
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+  }
+
+  &__custom-row {
+    @include m.flex-row(2);
+  }
+
+  &__preview {
+    flex: none;
+    width: $swatch;
+    height: $swatch;
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-full);
+    background: var(--color-picker-custom);
+  }
+
+  &__hex {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__error {
+    @include m.flex-row(1, flex-start);
+    font-size: var(--cl-font-small);
+    color: var(--cl-danger-text);
+  }
+}

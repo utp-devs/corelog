@@ -1,9 +1,0 @@
-/* Estilos de los formularios de acceso (la plantilla visual esta en AuthLayout). */
-.form {
-  width: 100%;
-}
-
-.form :global(.ant-form-item-label > label) {
-  font-weight: 600;
-  color: var(--cl-text);
-}

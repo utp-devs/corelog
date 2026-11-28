@@ -1,0 +1,145 @@
+<app-auth-layout variant="invite" [title]="heading()" [subtitle]="subheading()">
+  @if (!sessionChecked() || state().kind === 'loading') {
+    <div class="invite-accept-page__loading" role="status" aria-live="polite">
+      <p-progressspinner ariaLabel="Comprobando la invitación" strokeWidth="4" />
+    </div>
+  } @else if (ready(); as preview) {
+    <div class="invite-accept-page__body">
+      <dl class="invite-accept-page__card">
+        <div class="invite-accept-page__org">
+          <app-org-logo
+            [orgId]="preview.organizationId"
+            [name]="preview.organizationName"
+            [hasLogo]="preview.hasLogo"
+            [size]="32"
+          />
+          <span class="invite-accept-page__org-name">{{ preview.organizationName }}</span>
+        </div>
+        <div class="invite-accept-page__row">
+          <dt class="invite-accept-page__term">Rol</dt>
+          <dd class="invite-accept-page__value">{{ roleLabels[preview.role] }}</dd>
+        </div>
+        <div class="invite-accept-page__row">
+          <dt class="invite-accept-page__term">Correo invitado</dt>
+          <dd class="invite-accept-page__value">{{ preview.email }}</dd>
+        </div>
+      </dl>
+
+      @if (preview.status !== 'pending') {
+        <app-auth-alert tone="warning">{{ unusableMessage(preview.status) }}</app-auth-alert>
+        <div class="invite-accept-page__actions">
+          @if (!user()) {
+            <p-button
+              class="invite-accept-page__button"
+              label="Iniciar sesión"
+              [fluid]="true"
+              (onClick)="goToLogin()"
+            />
+          }
+          <p-button
+            class="invite-accept-page__button"
+            label="Ir al inicio"
+            severity="secondary"
+            [outlined]="true"
+            [fluid]="true"
+            (onClick)="goHome()"
+          />
+        </div>
+      } @else if (!user()) {
+        <p class="invite-accept-page__hint">
+          Inicia sesión o crea una cuenta con {{ preview.email }} para aceptar la invitación.
+        </p>
+        <div class="invite-accept-page__actions">
+          <p-button
+            class="invite-accept-page__button"
+            label="Iniciar sesión"
+            [fluid]="true"
+            (onClick)="goToLogin()"
+          />
+          <p-button
+            class="invite-accept-page__button"
+            label="Crear cuenta"
+            severity="secondary"
+            [outlined]="true"
+            [fluid]="true"
+            (onClick)="goToRegister()"
+          />
+        </div>
+      } @else if (alreadyMember()) {
+        <app-auth-alert tone="info">
+          Ya eres miembro de {{ preview.organizationName }}. Entra a tu espacio de trabajo.
+        </app-auth-alert>
+        <div class="invite-accept-page__actions">
+          <p-button
+            class="invite-accept-page__button"
+            label="Ir al espacio de trabajo"
+            [fluid]="true"
+            (onClick)="openWorkspace()"
+          />
+        </div>
+      } @else {
+        @if (!sameAccount()) {
+          <app-auth-alert tone="warning">
+            <strong class="invite-accept-page__strong">
+              Esta invitación es para {{ preview.email }}, pero has iniciado sesión como
+              {{ user()?.email }}.
+            </strong>
+            Cambia de cuenta para aceptarla.
+          </app-auth-alert>
+        }
+        @if (acceptError(); as message) {
+          <app-auth-alert tone="error">{{ message }}</app-auth-alert>
+        }
+        <div class="invite-accept-page__actions">
+          <p-button
+            class="invite-accept-page__button"
+            label="Aceptar invitación"
+            [fluid]="true"
+            [loading]="accepting()"
+            (onClick)="accept(preview)"
+          />
+          @if (!sameAccount() || acceptError()) {
+            <p-button
+              class="invite-accept-page__button"
+              label="Cambiar de cuenta"
+              severity="secondary"
+              [outlined]="true"
+              [fluid]="true"
+              (onClick)="switchAccount()"
+            />
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="invite-accept-page__body">
+      <app-auth-alert tone="error">
+        <strong class="invite-accept-page__strong">{{ failureMessage() }}</strong>
+        @if (state().kind === 'invalid') {
+          Puede que el enlace esté incompleto o que la invitación ya no exista. Pide a un
+          administrador que te envíe una invitación nueva.
+        } @else {
+          Revisa tu conexión e inténtalo de nuevo.
+        }
+      </app-auth-alert>
+      <div class="invite-accept-page__actions">
+        @if (state().kind === 'failed') {
+          <p-button
+            class="invite-accept-page__button"
+            label="Reintentar"
+            [fluid]="true"
+            (onClick)="retry()"
+          />
+        }
+        <p-button
+          class="invite-accept-page__button"
+          label="Ir al inicio"
+          [severity]="state().kind === 'failed' ? 'secondary' : undefined"
+          [outlined]="state().kind === 'failed'"
+          [fluid]="true"
+          (onClick)="goHome()"
+        />
+      </div>
+    </div>
+  }
+</app-auth-layout>

@@ -11,12 +11,12 @@ import (
 )
 
 var (
-	ErrInvalidNotification  = apperror.New(apperror.KindValidation, "invalid notification")
-	ErrNotificationNotFound = apperror.New(apperror.KindNotFound, "notification not found")
+	ErrInvalidNotification  = apperror.WithCode(apperror.KindValidation, "notification.invalid", "invalid notification")
+	ErrNotificationNotFound = apperror.WithCode(apperror.KindNotFound, "notification.not_found", "notification not found")
 )
 
 // Notification avisa a una persona de algo que le afecta. Es solo in-app; el correo queda como puerto
-// futuro (D-6).
+// futuro.
 type Notification struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -25,6 +25,8 @@ type Notification struct {
 	Link      string
 	ReadAt    *time.Time
 	CreatedAt time.Time
+	// Data is optional structured detail for the interface (for example the actions of a security alert).
+	Data map[string]any
 }
 
 // New valida una notificacion nueva. El id lo asigna la base de datos.

@@ -1,0 +1,232 @@
+@use '../../../../ui/styles/mixins' as m;
+
+.onboarding {
+  // The wizard sits in the vertical middle of the window, so a short step never leaves a blank band below.
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--cl-bg-page);
+
+  &__wizard {
+    @include m.flex-column(6);
+    width: min(62rem, 100%);
+    margin: 0 auto;
+    padding: var(--cl-space-6) 0 var(--cl-space-12);
+  }
+
+  &__header {
+    @include m.flex-row(3, center, space-between);
+  }
+
+  &__logo {
+    display: block;
+    width: auto;
+    height: var(--cl-space-8);
+  }
+
+  &__header-actions {
+    @include m.cluster(1, center, flex-end);
+  }
+
+  &__steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--cl-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__step-label {
+    @include m.visually-hidden;
+  }
+
+  &__step {
+    @include m.flex-column(2, center);
+    min-width: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+    text-align: center;
+
+    // Progress bar over the step: filled for the finished and the current step.
+    &::before {
+      content: '';
+      order: -1;
+      width: 100%;
+      height: var(--cl-space-1);
+      border-radius: var(--cl-radius-full);
+      background: var(--cl-border);
+    }
+
+    &[data-state='done']::before,
+    &[data-state='current']::before {
+      background: var(--cl-brand);
+    }
+
+    &[data-state='current'] {
+      color: var(--cl-text);
+    }
+  }
+
+  &__step-number {
+    @include m.flex-row(0, center, center);
+    width: var(--cl-space-8);
+    height: var(--cl-space-8);
+    border: 1px solid var(--cl-border-strong);
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-bg-surface);
+    color: var(--cl-text-subtle);
+    font-weight: var(--cl-weight-semibold);
+
+    .onboarding__step[data-state='done'] & {
+      border-color: var(--cl-brand);
+      background: var(--cl-brand);
+      color: var(--cl-text-on-brand);
+    }
+
+    .onboarding__step[data-state='current'] & {
+      border-color: var(--cl-brand);
+      color: var(--cl-brand);
+      box-shadow: var(--cl-shadow-focus);
+    }
+  }
+
+  &__step-title {
+    font-weight: var(--cl-weight-medium);
+
+    .onboarding__step[data-state='current'] & {
+      font-weight: var(--cl-weight-semibold);
+    }
+  }
+
+  &__step-optional {
+    display: block;
+    font-weight: var(--cl-weight-regular);
+    color: var(--cl-text-subtle);
+  }
+
+  &__sr {
+    @include m.visually-hidden;
+  }
+
+  // Step content beside a large photograph; the photograph is hidden on phones.
+  &__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    gap: var(--cl-space-6);
+    align-items: stretch;
+  }
+
+  &__content {
+    min-width: 0;
+  }
+
+  // The photograph fills the figure (the grid stretches it to the height of the step); the banner token is its
+  // minimum so it never collapses, and the fallback paints it while the image loads.
+  &__art {
+    position: relative;
+    overflow: hidden;
+    min-height: var(--cl-banner-h);
+    margin: 0;
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-media-fallback);
+    box-shadow: var(--cl-elev-raised);
+  }
+
+  &__art-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  // The card is as tall as its content.
+  &__panel {
+    @include m.flex-column(3);
+    padding: var(--cl-space-6);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+
+    &--done {
+      align-items: center;
+      text-align: center;
+    }
+  }
+
+  &__panel-title {
+    @include m.cluster(2);
+    margin: 0;
+    font-size: var(--cl-font-h2);
+    font-weight: 700;
+    line-height: var(--cl-lh-tight);
+    color: var(--cl-text);
+  }
+
+  &__panel-lead {
+    margin: 0;
+    color: var(--cl-text-subtle);
+  }
+
+  &__badge {
+    padding: 0 var(--cl-space-2);
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-bg-sunken);
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+    font-weight: var(--cl-weight-medium);
+    line-height: var(--cl-space-5);
+  }
+
+  &__done-icon {
+    @include m.flex-row(0, center, center);
+    width: var(--cl-space-16);
+    height: var(--cl-space-16);
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-success-bg);
+    color: var(--cl-success-text);
+    font-size: var(--cl-font-h2);
+  }
+
+  @include m.respond-down(900px) {
+    &__body {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 14rem);
+    }
+  }
+
+  // Phone: only the current step keeps its title; the others stay as numbered dots.
+  @include m.respond-down(768px) {
+    &__step:not([data-state='current']) &__step-title {
+      @include m.visually-hidden;
+    }
+
+    &__step-label {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: var(--cl-space-2) 0 0;
+      clip-path: none;
+      white-space: normal;
+      font-size: var(--cl-font-small);
+      color: var(--cl-text-subtle);
+      text-align: center;
+    }
+
+    &__body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &__art {
+      display: none;
+    }
+
+    &__panel {
+      padding: var(--cl-space-4);
+    }
+  }
+}

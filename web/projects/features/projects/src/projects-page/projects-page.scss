@@ -1,0 +1,314 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.projects-page {
+  &__filters {
+    @include m.flex-row(3);
+    flex-wrap: wrap;
+    width: 100%;
+    min-width: 0;
+  }
+
+  &__search {
+    flex: 1 1 16rem;
+    min-width: 12rem;
+    max-width: 24rem;
+  }
+
+  &__select {
+    flex: 1 1 11rem;
+    min-width: 10rem;
+    max-width: 14rem;
+  }
+
+  &__views {
+    @include m.flex-row(0);
+    margin-inline-start: auto;
+    border: 1px solid var(--cl-border-strong);
+    border-radius: var(--cl-radius-md);
+    overflow: hidden;
+  }
+
+  &__view {
+    @include m.flex-row(0, center, center);
+    min-width: var(--cl-control-h-md);
+    min-height: var(--cl-control-h-md);
+    border: 0;
+    background: var(--cl-bg-surface);
+    color: var(--cl-text-subtle);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cl-bg-hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--cl-bg-selected);
+      color: var(--cl-brand);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: inset 0 0 0 2px var(--cl-brand);
+    }
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+
+  /* Table cells */
+  &__name-cell {
+    @include m.flex-row(2);
+    min-width: 0;
+  }
+
+  &__link,
+  &__card-link {
+    @include m.truncate;
+    display: block;
+    min-width: 0;
+    min-height: var(--cl-control-h-md);
+    line-height: var(--cl-control-h-md);
+    color: var(--cl-text);
+    font-weight: var(--cl-weight-semibold);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--cl-brand);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+      border-radius: var(--cl-radius-sm);
+    }
+  }
+
+  &__key {
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+    font-weight: var(--cl-weight-medium);
+  }
+
+  &__star {
+    @include m.flex-row(0, center, center);
+    flex: none;
+    min-width: var(--cl-control-h-md);
+    min-height: var(--cl-control-h-md);
+    border: 0;
+    border-radius: var(--cl-radius-md);
+    background: none;
+    color: var(--cl-text-subtle);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--cl-bg-hover);
+      color: var(--cl-text);
+    }
+
+    &--on {
+      color: var(--cl-warning-text);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: var(--cl-shadow-focus);
+    }
+  }
+
+  &__mobile {
+    @include m.flex-row(3);
+    min-width: 0;
+
+    > .projects-page__card-title {
+      flex: 1 1 auto;
+    }
+  }
+
+  /* Cards */
+  &__skeletons {
+    @include m.grid-auto(17.5rem, 4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__card {
+    @include m.flex-column(3);
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    min-width: 0;
+    padding: 0 var(--cl-space-4) var(--cl-space-4);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+    box-shadow: var(--cl-shadow-1);
+    transition: box-shadow var(--cl-motion-fast) ease;
+
+    &:hover {
+      box-shadow: var(--cl-shadow-2);
+    }
+
+    &:focus-within {
+      box-shadow: var(--cl-shadow-focus);
+    }
+
+    &--archived {
+      opacity: 0.75;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  /* Cover photograph at the top of the card with the project avatar over it, under a dark gradient. */
+  &__cover {
+    position: relative;
+    height: var(--cl-banner-h-compact);
+    min-height: var(--cl-banner-h-compact);
+    margin-inline: calc(var(--cl-space-4) * -1);
+    background: var(--cl-media-fallback);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, var(--cl-media-scrim-strong) 0%, transparent 70%);
+    }
+  }
+
+  &__cover-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  &__cover-avatar {
+    position: absolute;
+    bottom: var(--cl-space-3);
+    left: var(--cl-space-4);
+    z-index: 1;
+  }
+
+  /* The title link covers the whole card; the star button sits above it. */
+  &__card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &__card-header {
+    @include m.flex-row(3);
+    min-width: 0;
+
+    .projects-page__star {
+      position: relative;
+      margin-inline-start: auto;
+    }
+  }
+
+  &__card-title {
+    @include m.flex-column(0);
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__card-name {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--cl-font-body);
+  }
+
+  &__description {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &__tags {
+    @include m.cluster(2);
+  }
+
+  &__lead {
+    @include m.flex-row(2);
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+
+  &__pager {
+    @include m.flex-row(3, center, flex-end);
+    flex-wrap: wrap;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+
+  &__count {
+    margin-inline-end: auto;
+  }
+
+  /* Empty states */
+  /* The empty panels grow to the bottom of the filled page, so the surface paints the unused space. */
+  &__teaser {
+    @include m.flex-column(6);
+    flex: 1 1 auto;
+    padding: var(--cl-space-6);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+  }
+
+  &__empty {
+    flex: 1 1 auto;
+    padding: var(--cl-space-6);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-lg);
+    background: var(--cl-bg-surface);
+  }
+
+  &__templates {
+    @include m.grid-auto(14rem, 3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__template {
+    @include m.flex-column(2);
+    padding: var(--cl-space-4);
+    border: 1px solid var(--cl-border);
+    border-radius: var(--cl-radius-md);
+    background: var(--cl-bg-sunken);
+  }
+
+  &__template-name {
+    @include m.flex-row(2);
+    font-weight: var(--cl-weight-semibold);
+    color: var(--cl-text);
+
+    i {
+      color: var(--cl-brand);
+    }
+  }
+
+  &__template-text {
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+  }
+}

@@ -1,0 +1,339 @@
+@if (accessVariant(); as variant) {
+  <app-page-container variant="wide" pageName="projects" [ready]="true" [fill]="true">
+    <app-error-page [variant]="variant" [framed]="true" />
+  </app-page-container>
+} @else {
+  <app-page-container variant="wide" pageName="projects" [ready]="!firstLoad()" [fill]="true">
+    <app-page-header
+      banner="projects"
+      title="Proyectos"
+      subtitle="Encuentra y organiza el trabajo de tus equipos."
+    >
+      <div appPageHeaderActions>
+        @if (canCreate()) {
+          <p-button
+            label="Crear proyecto"
+            icon="pi pi-plus"
+            (onClick)="create()"
+            data-testid="projects-create"
+          />
+        }
+      </div>
+    </app-page-header>
+
+    @if (!neverCreated()) {
+      <app-toolbar>
+        <div appToolbarLeft class="projects-page__filters">
+          <app-search-input
+            class="projects-page__search"
+            placeholder="Buscar por nombre o clave"
+            ariaLabel="Buscar proyectos"
+            [value]="state().q"
+            (valueChange)="setQuery($event)"
+          />
+          <app-select-field
+            class="projects-page__select"
+            ariaLabel="Filtrar por plantilla"
+            filter="off"
+            [options]="templateOptions"
+            [ngModel]="state().template"
+            (ngModelChange)="setTemplate($event)"
+          />
+          <app-select-field
+            class="projects-page__select"
+            ariaLabel="Filtrar por responsable"
+            [options]="leadOptions()"
+            [ngModel]="state().leadId"
+            (ngModelChange)="setLead($event)"
+          />
+          <app-select-field
+            class="projects-page__select"
+            ariaLabel="Estado de los proyectos"
+            filter="off"
+            [options]="archivedOptions"
+            [ngModel]="state().archived"
+            (ngModelChange)="setArchived($event)"
+          />
+          <p-button
+            label="Favoritos"
+            icon="pi pi-star"
+            severity="secondary"
+            [outlined]="!state().starred"
+            [attr.aria-pressed]="state().starred"
+            data-testid="projects-starred-filter"
+            (onClick)="toggleStarredFilter()"
+          />
+          <app-select-field
+            class="projects-page__select"
+            ariaLabel="Ordenar proyectos"
+            filter="off"
+            [options]="sortOptions"
+            [ngModel]="state().sort"
+            (ngModelChange)="setSort($event)"
+          />
+          <div class="projects-page__views" role="group" aria-label="Vista de la lista">
+            <button
+              type="button"
+              class="projects-page__view"
+              aria-label="Vista de tabla"
+              appTooltip="Vista de tabla"
+              [attr.aria-pressed]="view() === 'table'"
+              (click)="setView('table')"
+            >
+              <i class="pi pi-list" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="projects-page__view"
+              aria-label="Vista de tarjetas"
+              appTooltip="Vista de tarjetas"
+              [attr.aria-pressed]="view() === 'cards'"
+              (click)="setView('cards')"
+            >
+              <i class="pi pi-th-large" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </app-toolbar>
+    }
+
+    @if (failed()) {
+      <app-error-state
+        image="error-500"
+        [message]="errorMessage()"
+        [canRetry]="true"
+        (retry)="retry()"
+      />
+    } @else if (neverCreated()) {
+      <section class="projects-page__teaser" aria-label="Aún no hay proyectos">
+        <app-empty-state
+          image="empty-projects"
+          title="Aún no hay proyectos"
+          description="Crea el primero a partir de una plantilla y empieza a trabajar en minutos."
+        >
+          <div action>
+            @if (canCreate()) {
+              <p-button
+                label="Crear proyecto"
+                icon="pi pi-plus"
+                (onClick)="create()"
+                data-testid="projects-empty-create"
+              />
+            } @else {
+              <p class="projects-page__hint">
+                Pide a un administrador de la organización que cree uno.
+              </p>
+            }
+          </div>
+        </app-empty-state>
+        <ul class="projects-page__templates" aria-label="Plantillas disponibles">
+          @for (item of templates; track item.value) {
+            <li class="projects-page__template">
+              <span class="projects-page__template-name">
+                <i [class]="item.icon" aria-hidden="true"></i>
+                {{ item.label }}
+              </span>
+              <span class="projects-page__template-text">{{ item.description }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    } @else if (isEmpty()) {
+      <section class="projects-page__empty">
+        <app-empty-state
+          image="empty-search"
+          title="Ningún proyecto coincide"
+          description="Cambia la búsqueda o quita algún filtro para ver más resultados."
+        >
+          <div action>
+            <p-button
+              label="Quitar filtros"
+              icon="pi pi-filter-slash"
+              severity="secondary"
+              [outlined]="true"
+              data-testid="projects-clear-filters"
+              (onClick)="clearFilters()"
+            />
+          </div>
+        </app-empty-state>
+      </section>
+    } @else if (view() === 'table') {
+      <app-data-table
+        tableKey="projects"
+        [fill]="true"
+        rowKey="id"
+        [columns]="columns"
+        [data]="items()"
+        [loading]="loading()"
+        [rowOpenable]="true"
+        [pagination]="pagination()"
+        [mobileRender]="mobileCard"
+        (rowOpen)="openProject($event)"
+        (pageChange)="changePage($event)"
+      >
+        <ng-template appDataTableCell="name" let-project>
+          <div class="projects-page__name-cell" [attr.data-testid]="'project-row-' + project.key">
+            <button
+              type="button"
+              class="projects-page__star"
+              [class.projects-page__star--on]="isStarred(project)"
+              [attr.aria-pressed]="isStarred(project)"
+              [attr.aria-label]="
+                (isStarred(project) ? 'Quitar de favoritos ' : 'Marcar como favorito ') +
+                project.name
+              "
+              (click)="toggleStar(project)"
+            >
+              <i
+                [class]="isStarred(project) ? 'pi pi-star-fill' : 'pi pi-star'"
+                aria-hidden="true"
+              ></i>
+            </button>
+            <app-project-avatar [name]="project.name" [projectKey]="project.key" [size]="32" />
+            <a
+              class="projects-page__link"
+              [attr.title]="project.name"
+              [routerLink]="path(project)"
+              >{{ project.name }}</a
+            >
+            @if (project.archivedAt) {
+              <app-lozenge tone="neutral">Archivado</app-lozenge>
+            }
+          </div>
+        </ng-template>
+        <ng-template appDataTableCell="key" let-project>
+          <span class="projects-page__key">{{ project.key }}</span>
+        </ng-template>
+        <ng-template appDataTableCell="template" let-project>{{
+          templateLabel(project)
+        }}</ng-template>
+        <ng-template appDataTableCell="lead" let-project>{{ leadName(project) }}</ng-template>
+        <ng-template appDataTableCell="updated" let-project>{{ updated(project) }}</ng-template>
+      </app-data-table>
+    } @else if (firstLoad() || (loading() && items().length === 0)) {
+      <ul class="projects-page__skeletons" aria-label="Cargando proyectos" aria-busy="true">
+        @for (slot of skeletonCards; track slot) {
+          <li><app-loading-skeleton variant="card" [rows]="2" /></li>
+        }
+      </ul>
+    } @else {
+      <app-card-grid ariaLabel="Proyectos" [minCardWidth]="280" [fill]="true">
+        @for (project of items(); track project.id) {
+          <ng-container
+            *ngTemplateOutlet="projectCard; context: { $implicit: project }"
+          ></ng-container>
+        }
+      </app-card-grid>
+      <div class="projects-page__pager">
+        <span class="projects-page__count">{{ total() }} proyectos</span>
+        <p-button
+          label="Anterior"
+          icon="pi pi-chevron-left"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="state().page <= 1"
+          (onClick)="goToPage(state().page - 1)"
+        />
+        <span>Página {{ state().page }} de {{ totalPages() }}</span>
+        <p-button
+          label="Siguiente"
+          icon="pi pi-chevron-right"
+          iconPos="right"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="state().page >= totalPages()"
+          (onClick)="goToPage(state().page + 1)"
+        />
+      </div>
+    }
+  </app-page-container>
+}
+
+<ng-template #projectCard let-project>
+  <article
+    class="projects-page__card"
+    [class.projects-page__card--archived]="project.archivedAt"
+    [attr.data-testid]="'project-card-' + project.key"
+  >
+    <div class="projects-page__cover">
+      <img
+        class="projects-page__cover-image"
+        alt=""
+        width="1200"
+        height="675"
+        loading="lazy"
+        decoding="async"
+        [attr.src]="cover(project)"
+      />
+      <app-project-avatar
+        class="projects-page__cover-avatar"
+        [name]="project.name"
+        [projectKey]="project.key"
+        [size]="40"
+      />
+    </div>
+    <header class="projects-page__card-header">
+      <div class="projects-page__card-title">
+        <h3 class="projects-page__card-name">
+          <a
+            class="projects-page__card-link"
+            [attr.title]="project.name"
+            [routerLink]="path(project)"
+            >{{ project.name }}</a
+          >
+        </h3>
+        <span class="projects-page__key">{{ project.key }}</span>
+      </div>
+      <button
+        type="button"
+        class="projects-page__star"
+        [class.projects-page__star--on]="isStarred(project)"
+        [attr.aria-pressed]="isStarred(project)"
+        [attr.aria-label]="
+          (isStarred(project) ? 'Quitar de favoritos ' : 'Marcar como favorito ') + project.name
+        "
+        (click)="toggleStar(project)"
+      >
+        <i [class]="isStarred(project) ? 'pi pi-star-fill' : 'pi pi-star'" aria-hidden="true"></i>
+      </button>
+    </header>
+    <p class="projects-page__description">{{ project.description || 'Sin descripción' }}</p>
+    <div class="projects-page__tags">
+      <app-lozenge>{{ templateLabel(project) }}</app-lozenge>
+      <app-lozenge [tone]="project.visibility === 'open' ? 'info' : 'warning'">{{
+        visibilityLabel(project)
+      }}</app-lozenge>
+      @if (project.archivedAt) {
+        <app-lozenge tone="neutral">Archivado</app-lozenge>
+      }
+    </div>
+    <p class="projects-page__lead">
+      <i class="pi pi-user" aria-hidden="true"></i>
+      {{ leadName(project) }}
+    </p>
+  </article>
+</ng-template>
+
+<ng-template #mobileCard let-project>
+  <div class="projects-page__mobile" [attr.data-testid]="'project-row-' + project.key">
+    <app-project-avatar [name]="project.name" [projectKey]="project.key" [size]="40" />
+    <div class="projects-page__card-title">
+      <a class="projects-page__link" [attr.title]="project.name" [routerLink]="path(project)">{{
+        project.name
+      }}</a>
+      <span class="projects-page__key">{{ project.key }} · {{ templateLabel(project) }}</span>
+    </div>
+    <button
+      type="button"
+      class="projects-page__star"
+      [class.projects-page__star--on]="isStarred(project)"
+      [attr.aria-pressed]="isStarred(project)"
+      [attr.aria-label]="
+        (isStarred(project) ? 'Quitar de favoritos ' : 'Marcar como favorito ') + project.name
+      "
+      (click)="toggleStar(project)"
+    >
+      <i [class]="isStarred(project) ? 'pi pi-star-fill' : 'pi pi-star'" aria-hidden="true"></i>
+    </button>
+  </div>
+</ng-template>

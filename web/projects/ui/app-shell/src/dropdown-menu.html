@@ -1,0 +1,31 @@
+<span
+  #slot
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  class="dropdown-menu__trigger"
+  (click)="onTriggerClick($event)"
+>
+  <ng-content select="[appMenuTrigger]" />
+</span>
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions()"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="8"
+  (detach)="open.set(false)"
+>
+  <div
+    #panel
+    class="dropdown-menu__panel"
+    role="menu"
+    tabindex="-1"
+    [attr.id]="panelId"
+    [attr.aria-label]="label()"
+    (keydown)="onPanelKeydown($event)"
+    (click)="onPanelClick($event)"
+  >
+    <ng-content />
+  </div>
+</ng-template>

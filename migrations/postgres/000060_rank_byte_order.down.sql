@@ -1,0 +1,1 @@
+ALTER TABLE issues ALTER COLUMN rank TYPE VARCHAR(64) COLLATE "default";

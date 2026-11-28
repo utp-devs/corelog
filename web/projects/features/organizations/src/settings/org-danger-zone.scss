@@ -1,0 +1,49 @@
+@use '../../../../ui/styles/mixins' as m;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.org-danger-zone {
+  min-width: 0;
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__row {
+    @include m.flex-row(4, center, space-between);
+    flex-wrap: wrap;
+    min-width: 0;
+    padding: var(--cl-space-4);
+
+    & + & {
+      border-top: 1px solid var(--cl-divider);
+    }
+  }
+
+  &__copy {
+    @include m.flex-column(1);
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
+
+  &__title {
+    font-weight: var(--cl-weight-semibold);
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-small);
+    overflow-wrap: anywhere;
+  }
+
+  &__select {
+    margin-block-start: var(--cl-space-2);
+    max-width: var(--cl-dialog-w-md);
+  }
+}

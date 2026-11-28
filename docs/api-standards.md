@@ -13,8 +13,8 @@ Este documento define las directrices obligatorias de diseño, convenciones y pa
 5. **Nomenclatura en JSON**: `snake_case` para todas las claves de los objetos JSON.
 6. **URLs**:
    - Prefijo global: `/api/v1` (salvo `/health` que vive en la raíz).
-   - Rutas en minúsculas y nombres de recursos en **plural** (ej. `/tickets`, `/teams`, `/users`, `/projects`, `/issues`).
-   - Identificadores de recurso mediante parámetros de ruta: `/{resource}/{id}` (ej. `/tickets/{id}/status`).
+   - Rutas en minúsculas y nombres de recursos en **plural** (ej. `/teams`, `/users`, `/projects`, `/issues`).
+   - Identificadores de recurso mediante parámetros de ruta: `/{resource}/{id}` (ej. `/issues/{id}/status`).
 
 ---
 
@@ -74,6 +74,29 @@ El backend desacopla los errores de dominio y aplicación de HTTP mediante `inte
 | `KindNotFound` | `404 Not Found` | El recurso solicitado no existe o no es visible para el actor |
 | `KindConflict` | `409 Conflict` | Conflicto de estado (ej. email ya registrado, nombre de equipo duplicado o transición de estado ilegal) |
 | `KindInternal` | `500 Internal Server Error` | Fallos no controlados del servidor o de base de datos; nunca debe filtrar trazas ni secretos al cliente |
+| `KindRateLimited` | `429 Too Many Requests` | Límite de peticiones superado |
+
+### 3.1 Campos `code` y `details` en los errores
+
+Además de `message`, el cuerpo de error puede incluir:
+
+- `code`: identificador estable y legible por máquina (por ejemplo `issue_not_found`, `team_name_taken`). Los clientes deben basar su lógica en `code`, no en `message`, que puede cambiar.
+- `details`: lista de errores por campo, cada uno con `field` (nombre del campo en snake_case) y `message` (descripción en español). Se usa en fallos de validación de varios campos a la vez.
+
+Ambos campos se **omiten** cuando están vacíos. Ejemplo de error de validación:
+
+```json
+{
+  "error": {
+    "message": "datos de entrada no válidos",
+    "code": "issue_invalid",
+    "details": [
+      { "field": "title", "message": "es obligatorio" },
+      { "field": "priority", "message": "debe ser low, medium, high o critical" }
+    ]
+  }
+}
+```
 
 ---
 
@@ -107,3 +130,20 @@ Todos los endpoints que devuelven listados de recursos deben soportar paginació
 
 - La especificación OpenAPI (`openapi.yaml`) en la raíz del repositorio es el contrato vivo de la API.
 - **Regla estricta**: Todo commit o PR que añada o modifique un endpoint HTTP debe actualizar simultáneamente `openapi.yaml`.
+
+---
+
+## 7. Configuración por entorno
+
+Toda variable de entorno nueva debe documentarse en `.env.example` y en la sección "Variables de entorno de la API" de `docs/despliegue.md`, con su valor por defecto, su propósito y la recomendación para producción. Las variables sensibles (claves, contraseñas, tokens) nunca se escriben en el repositorio ni en los registros.
+
+## 8. Autenticación con tokens de API
+
+Además del JWT de sesión, las rutas protegidas aceptan un token de API personal en la misma cabecera: `Authorization: Bearer cl_pat_...`. El token tiene alcances (`read`, `write`, `admin`): `read` solo permite consultas, `write` permite además modificar y `admin` queda reservado a administradores de la plataforma. Un alcance insuficiente responde 403 `api_token.scope_insufficient`. Cada token tiene un límite de peticiones por minuto (`API_TOKEN_RATE_LIMIT_PER_MIN`) y se responde 429 al superarlo.
+
+## 9. Límites y protecciones comunes
+
+- Los cuerpos JSON admiten como máximo `MAX_JSON_BODY_BYTES` (1 MiB por defecto) y se rechazan los campos desconocidos.
+- Los inicios de sesión, registros, recuperaciones de contraseña y verificaciones de teléfono tienen límite de frecuencia por dirección; superarlo responde 429.
+- Tras varios intentos fallidos la cuenta se bloquea temporalmente (`LOCKOUT_*`).
+- Las acciones masivas admiten hasta 200 incidencias; las importaciones CSV, hasta 20 000 filas y 10 MiB.

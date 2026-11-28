@@ -1,0 +1,12 @@
+<div class="error-state" role="alert">
+  @if (image(); as name) {
+    <app-empty-illustration class="error-state__image" [image]="name" />
+  } @else {
+    <span class="error-state__icon" aria-hidden="true"><i [class]="icon()"></i></span>
+  }
+  <p class="error-state__title">{{ heading() }}</p>
+  <p class="error-state__message">{{ helper() }}</p>
+  @if (canRetry()) {
+    <p-button label="Reintentar" severity="secondary" [outlined]="true" (onClick)="retry.emit()" />
+  }
+</div>

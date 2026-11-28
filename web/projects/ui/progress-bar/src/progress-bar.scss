@@ -1,0 +1,55 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.progress-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cl-space-1);
+  min-width: 0;
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--cl-space-2);
+    font-size: var(--cl-font-small);
+    color: var(--cl-text-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__track {
+    height: var(--cl-space-2);
+    overflow: hidden;
+    border-radius: var(--cl-radius-full);
+    background: var(--cl-bg-sunken);
+    box-shadow: inset 0 0 0 1px var(--cl-divider);
+  }
+
+  &__fill {
+    width: var(--cl-progress, 0%);
+    height: 100%;
+    border-radius: inherit;
+    transition: width var(--cl-motion) var(--cl-ease);
+
+    &--brand {
+      background: var(--cl-brand);
+    }
+
+    &--success {
+      background: var(--cl-success);
+    }
+
+    &--warning {
+      background: var(--cl-warning);
+    }
+
+    &--danger {
+      background: var(--cl-danger);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}

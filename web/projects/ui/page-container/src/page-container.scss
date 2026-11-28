@@ -1,0 +1,89 @@
+:host {
+  display: contents;
+}
+
+/* One page gutter, one vertical rhythm (24px) and the same max widths on every page. */
+.page-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cl-space-6);
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
+  --page-pad-start: var(--cl-gutter);
+  --page-pad-end: var(--cl-space-10);
+  padding: var(--page-pad-start) var(--cl-gutter) var(--page-pad-end);
+
+  &--reading {
+    max-width: var(--cl-content-max);
+  }
+
+  &--wide {
+    max-width: var(--cl-content-wide);
+  }
+
+  &--fluid {
+    max-width: none;
+    padding-inline: 0;
+  }
+
+  &__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cl-space-6);
+    min-width: 0;
+  }
+
+  /* fill: the content column stretches to the viewport height below the top bar, minus the page padding (top gutter and bottom space), so the page itself never scrolls. */
+  &[data-fill='true'] &__content {
+    flex: 1 1 auto;
+    min-height: calc(100dvh - var(--cl-topbar-h) - var(--page-pad-start) - var(--page-pad-end));
+  }
+
+  &[data-fill='true'][data-has-sidebar='true'] {
+    align-items: stretch;
+  }
+
+  &__sidebar {
+    box-sizing: border-box;
+    width: var(--cl-popover-w);
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* Side panel beside the content from 992 px; stacked below it (data-stacked is set by the component). */
+  &[data-has-sidebar='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--cl-popover-w);
+    align-items: start;
+    gap: var(--cl-space-6);
+  }
+
+  &[data-has-sidebar='true'] &__sidebar {
+    position: sticky;
+    top: calc(var(--cl-topbar-h) + var(--cl-space-4));
+  }
+
+  /* Stacked: the content takes the full width. */
+  &[data-stacked='true'] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  &[data-stacked='true'] &__sidebar {
+    position: static;
+    width: 100%;
+  }
+
+  @media (max-width: 767.98px) {
+    --page-pad-start: var(--cl-space-4);
+    --page-pad-end: var(--cl-space-8);
+    padding: var(--page-pad-start) var(--cl-space-4) var(--page-pad-end);
+
+    /* A fluid page keeps drawing its own side inset. */
+    &--fluid {
+      padding-inline: 0;
+    }
+  }
+}
