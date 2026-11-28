@@ -87,6 +87,9 @@ jobs:
           ssh vps "mkdir -p /opt/corelog/migrations"
           scp deploy/docker-compose.prod.yml vps:/opt/corelog/docker-compose.yml
           scp -r migrations/postgres vps:/opt/corelog/migrations/
+          # Optional compose layers and their configuration keep the repository layout under /opt/corelog/deploy.
+          # Which layers run is decided on the server by COMPOSE_FILE in /opt/corelog/.env (empty means the base file only).
+          tar -C deploy -cf - . | ssh vps "mkdir -p /opt/corelog/deploy && tar -C /opt/corelog/deploy -xf -"
 
       - name: Back up the database before migrating
         # Skipped silently on the very first deploy (no database container yet).

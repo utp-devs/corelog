@@ -310,3 +310,16 @@ Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/
 ## PgBouncer
 
 Desde la próxima versión las conexiones a PostgreSQL pasan por PgBouncer (modo transacción para el tráfico normal y un alias en modo sesión para los bloqueos y `LISTEN`). Configuración, variables y comprobación en [`docs/pgbouncer.md`](pgbouncer.md); la capa de compose está en `deploy/compose/pgbouncer.yml`.
+
+## Capas opcionales y `COMPOSE_FILE`
+
+El despliegue copia la carpeta `deploy/` del repositorio a `/opt/corelog/deploy` y el archivo base a `/opt/corelog/docker-compose.yml`. Las capas opcionales (`deploy/compose/pgbouncer.yml`, `gateway.yml`, `observability.yml`) se activan en el servidor con la variable `COMPOSE_FILE` del archivo `/opt/corelog/.env`, sin tocar el workflow:
+
+```sh
+# PgBouncer solamente
+COMPOSE_FILE=docker-compose.yml:deploy/compose/pgbouncer.yml
+# PgBouncer, pasarela Traefik y observabilidad
+COMPOSE_FILE=docker-compose.yml:deploy/compose/pgbouncer.yml:deploy/compose/gateway.yml:deploy/compose/observability.yml
+```
+
+Con la variable vacía o ausente se usa solo el archivo base. Para volver atrás basta quitar la capa de `COMPOSE_FILE` y ejecutar `docker compose up -d --remove-orphans`. Antes de activar una capa, valida la combinación con `docker compose config -q` en `/opt/corelog`. Activa las capas de una en una y compara con `deploy/vps/capacity-snapshot.sh` antes y después.
