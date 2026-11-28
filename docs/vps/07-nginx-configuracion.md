@@ -291,7 +291,7 @@ Sin este segundo bloque, una petición HTTPS a un subdominio sin vhost cae en el
 [`snippets/security-headers-app.conf`](recursos/nginx/snippets/security-headers-app.conf) (solo frontend):
 
 ```nginx
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.example.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.example.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 ```
@@ -299,6 +299,34 @@ add_header Cross-Origin-Opener-Policy "same-origin" always;
 La CSP es estricta porque la aplicación no carga nada externo: solo scripts propios y conexión a su API. **Antes de aplicar una CSP a otra aplicación** comprobar qué recursos externos usa (fuentes, analíticas, CDN) y ampliarla en consecuencia, o se rompe la página. Comprobar el HTML construido: no debe haber scripts en línea.
 
 > `add_header` dentro de un `location` **reemplaza** (no suma) a los del nivel superior. Por eso la página del desafío de Anubis lleva su propio snippet con HSTS y su CSP.
+
+`base-uri` debe ser `'self'`: con `'none'` el navegador ignora el `<base href>` de la SPA y los enlaces profundos (por ejemplo `/workspace/browse/<id>`) se rompen.
+
+### Una sola copia de cada cabecera
+
+Cada capa puede añadir sus cabeceras: la API (Go), el contenedor `ui` (nginx de la aplicación) y este nginx del host. Si todas añaden las mismas, el navegador recibe copias duplicadas o contradictorias (por ejemplo dos `Strict-Transport-Security` con valores distintos). La regla es:
+
+- **Cada capa oculta, con `proxy_hide_header`, las copias del upstream de las cabeceras que ella misma añade.** Así su copia es la única.
+- Las capas internas **no añaden cabeceras en las respuestas proxy de la API**: el contenedor `ui` solo las pone en sus ubicaciones estáticas, nunca a nivel de servidor.
+- `Cache-Control`, `Vary`, CORS, y el comportamiento de SSE (sin búfer, lectura de 1 h) no cambian.
+
+Los dos snippets de ocultación están en el directorio de snippets:
+
+| Snippet | Dónde se incluye | Cabeceras que oculta |
+| --- | --- | --- |
+| `hide-upstream-security-headers.conf` | cada `location` proxy del vhost web (`/` y el stream de notificaciones) | `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Content-Security-Policy` |
+| `hide-upstream-tls-headers.conf` | cada `location` proxy del vhost de la API (`/api/v1/auth/`, el stream y `/`) | `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` |
+
+Un `proxy_hide_header` solo afecta a las respuestas del upstream; `add_header` del propio servidor sigue añadiendo su copia. El vhost del módulo (`10-corelog-modules.conf`) usa el mismo snippet que el web.
+
+**Probar la regla** (requiere Docker; no toca el VPS ni los contenedores existentes):
+
+```bash
+sh deploy/vps/nginx/test/headers-dedup.sh               # árbol de trabajo: cada cabecera aparece una vez
+HDR_REF=HEAD sh deploy/vps/nginx/test/headers-dedup.sh  # archivos originales de git: muestra los duplicados
+```
+
+El script levanta tres contenedores temporales (API falsa con las cabeceras de la API, contenedor `ui` con la plantilla real renderizada por la imagen, y nginx del host con los vhosts de `deploy/vps/nginx/`), pide ocho rutas por el host y termina con código distinto de cero si alguna cabecera aparece más de una vez. Los módulos de ModSecurity y brotli no se prueban; Anubis queda activo y falla abierto como en producción.
 
 ## 8. Aplicar cambios
 
