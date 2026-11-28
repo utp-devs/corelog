@@ -9,6 +9,7 @@ import (
 
 	"github.com/jhonsferg/corelog/internal/platform/clock"
 	"github.com/jhonsferg/corelog/internal/platform/database"
+	"github.com/jhonsferg/corelog/internal/platform/events"
 	"github.com/jhonsferg/corelog/internal/sprint/application/port"
 	"github.com/jhonsferg/corelog/internal/sprint/domain"
 )
@@ -19,6 +20,12 @@ const (
 	reportVelocityLimit  = 5
 )
 
+// Event types published by the sprint lifecycle. The notification, webhook, audit and automation modules consume them.
+const (
+	EventSprintStarted   = "sprint.started"
+	EventSprintCompleted = "sprint.completed"
+)
+
 // SprintService implementa los casos de uso de sprints. Los permisos se consultan al autorizador del
 // proyecto: ver el proyecto para leer y el permiso de sprints (o mover tarjetas) para cambiar.
 type SprintService struct {
@@ -26,10 +33,35 @@ type SprintService struct {
 	authorizer port.Authorizer
 	tx         database.TxManager
 	clock      clock.Clock
+	pub        events.Publisher
 }
 
 func NewSprintService(repo port.Repository, authorizer port.Authorizer, tx database.TxManager, clk clock.Clock) *SprintService {
 	return &SprintService{repo: repo, authorizer: authorizer, tx: tx, clock: clk}
+}
+
+// WithEvents connects the publisher of sprint events. Events are written in the transaction of the change.
+// Without a publisher the service publishes nothing.
+func (s *SprintService) WithEvents(pub events.Publisher) *SprintService {
+	s.pub = pub
+	return s
+}
+
+// publishSprint records a sprint lifecycle event with the project as scope and the sprint as aggregate.
+func (s *SprintService) publishSprint(ctx context.Context, eventType string, sprint *domain.Sprint, actorID uuid.UUID, now time.Time) error {
+	if s.pub == nil {
+		return nil
+	}
+	projectID, sprintID, actor := sprint.ProjectID, sprint.ID, actorID
+	return s.pub.Publish(ctx, events.Event{
+		ProjectID:  &projectID,
+		EntityID:   &sprintID,
+		ActorID:    &actor,
+		Type:       eventType,
+		EntityType: "sprint",
+		Payload:    map[string]any{"sprint_id": sprint.ID.String(), "name": sprint.Name},
+		CreatedAt:  now,
+	})
 }
 
 var _ port.Service = (*SprintService)(nil)
@@ -141,12 +173,15 @@ func (s *SprintService) Start(ctx context.Context, actorID uuid.UUID, globalRole
 		if err := sprint.Start(now, domain.StartParams{Name: input.Name, Goal: input.Goal, StartDate: input.StartDate, EndDate: input.EndDate}); err != nil {
 			return err
 		}
-		events, committed := domain.Snapshot(sprint.ID, &actorID, now, members)
+		snapshot, committed := domain.Snapshot(sprint.ID, &actorID, now, members)
 		sprint.CommittedPoints = &committed
 		if err := s.repo.Update(ctx, sprint); err != nil {
 			return err
 		}
-		if err := s.repo.AddEvents(ctx, events); err != nil {
+		if err := s.repo.AddEvents(ctx, snapshot); err != nil {
+			return err
+		}
+		if err := s.publishSprint(ctx, EventSprintStarted, sprint, actorID, now); err != nil {
 			return err
 		}
 		result = sprint
@@ -235,6 +270,9 @@ func (s *SprintService) Complete(ctx context.Context, actorID uuid.UUID, globalR
 			if err := s.repo.MoveIssues(ctx, plan.Incomplete, targetID); err != nil {
 				return err
 			}
+		}
+		if err := s.publishSprint(ctx, EventSprintCompleted, sprint, actorID, now); err != nil {
+			return err
 		}
 		committed := 0.0
 		if sprint.CommittedPoints != nil {

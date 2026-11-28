@@ -179,6 +179,8 @@ func buildApp(cfg *config.Config, db *sqlx.DB, log *slog.Logger, withRouter bool
 	})
 	roadmapModule := roadmap.NewModule(roadmappostgres.NewRepository(db), projectAuthorizer, cfg.Auth.JWTSecret)
 	sprintModule := sprint.NewModule(sprintpostgres.NewSprintRepository(db), projectAuthorizer, database.NewTxManager(db), clock.RealClock{}, cfg.Auth.JWTSecret)
+	// Sprint start and completion feed audit, notifications, webhooks and automation through the outbox.
+	sprintModule.WithEvents(events.NewPostgresPublisher(func(ctx context.Context) sqlx.ExtContext { return database.Executor(ctx, db) }))
 	worklogModule := worklog.NewModule(worklogpostgres.NewRepository(db), projectAuthorizer, database.NewTxManager(db),
 		events.NewPostgresPublisher(func(ctx context.Context) sqlx.ExtContext { return database.Executor(ctx, db) }),
 		clock.RealClock{}, cfg.Auth.JWTSecret)

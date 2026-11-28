@@ -21,6 +21,7 @@ import (
 const (
 	EventCommentMentioned = "comment.mentioned"
 	EventCommentCreated   = "comment.created"
+	EventCommentUpdated   = "comment.updated"
 )
 
 // CommentService implements the comment in-port: threads, writes, revisions and reactions.
@@ -336,6 +337,9 @@ func (s *CommentService) UpdateComment(ctx context.Context, actor port.CommentAc
 	err = s.inTx(ctx, func(ctx context.Context) error {
 		if comment.Body != previous {
 			if err := s.store.UpdateCommentBody(ctx, comment, previous, actor.ID); err != nil {
+				return err
+			}
+			if err := s.publish(ctx, EventCommentUpdated, issue, comment, actor.ID, map[string]any{}); err != nil {
 				return err
 			}
 		}

@@ -43,9 +43,20 @@ Aggregate is the `EntityType` (`aggregate_type`). Payloads are JSON objects.
 
 | Type | Aggregate | Payload |
 | --- | --- | --- |
+| `project.created` | project | `{key, name}` (published after the project and its creator membership are stored) |
+| `project.updated` | project | `{key, name}` |
 | `project.archived` | project | `{key, name}` |
 | `project.restored` | project | `{key, name}` |
 | `project.deleted` | project | `{key, name}` |
+| `project.member_added` | project | `{key, name, user_id, role}` |
+| `project.role_changed` | project | `{key, name, user_id, role}` (`role` is the new role) |
+
+### Sprints (producer: sprint service)
+
+| Type | Aggregate | Payload |
+| --- | --- | --- |
+| `sprint.started` | sprint | `{sprint_id, name}` |
+| `sprint.completed` | sprint | `{sprint_id, name}` |
 
 ### Issues, comments, worklogs and releases
 
@@ -60,6 +71,7 @@ Aggregate is the `EntityType` (`aggregate_type`). Payloads are JSON objects.
 | `issue.link_removed` | issue (source) | `{link_id, kind, source_issue_id, target_issue_id}` | issue service |
 | `issue.worklogged` | issue | `{worklog_id, time_spent_seconds}` | worklog service |
 | `comment.created` | comment | `{comment_id, issue_id, issue_key, reply_to_user_id?}` (published for replies only) | issue comment service |
+| `comment.updated` | comment | `{comment_id, issue_id, issue_key}` (published only when the body changes) | issue comment service |
 | `comment.mentioned` | comment | `{comment_id, issue_id, issue_key, user_ids: [uuid]}` | issue comment service |
 | `version.released` | version | `{version_id, name, release_date, moved_issues, unresolved_issues, next_version_id?}` | release service |
 | `import.completed` | import_job | `{created, errors, total}` (not published for dry runs) | import/export service |
@@ -100,22 +112,25 @@ Aggregate is the `EntityType` (`aggregate_type`). Payloads are JSON objects.
 
 | Consumer | Event types it reads |
 | --- | --- |
-| Audit log (`internal/audit`) | most types published above (those with a mapping rule; unknown types are ignored), each turned into a Spanish summary; also maps `project.created`, `project.updated`, `project.member_added`, `project.role_changed`, `auth.2fa_enabled`, `sprint.started`, `sprint.completed` |
-| Notification schemes | `issue.created`, `issue.updated`, `issue.transitioned` (also derives a resolved notice when `to_category` is `done`), `version.released`, `sprint.started`, `sprint.completed`, `worklog.logged`, `comment.updated` |
+| Audit log (`internal/audit`) | every type published above that has a mapping rule (unknown types are ignored), each turned into a Spanish summary |
+| Notification schemes | `issue.created`, `issue.updated`, `issue.transitioned` (also derives a resolved notice when `to_category` is `done`), `version.released`, `sprint.started`, `sprint.completed`, `issue.worklogged`, `comment.updated` |
 | Mention and reply notices | `comment.mentioned`, `comment.created` |
 | Webhooks | all events, filtered by subscription; a webhook can subscribe to `issue.created`, `issue.updated`, `issue.transitioned`, `issue.deleted`, `issue.restored`, `comment.created`, `sprint.started`, `sprint.completed`, `version.released` or `*`; the subscription test event is `ping` |
 | Automation engine | triggers on `issue.created`, `issue.updated`, `issue.transitioned`, `comment.created`, `sprint.started`, `sprint.completed` |
 
-## Known gaps found while building this catalogue
+## Open notes
 
-- `sprint.started` and `sprint.completed` are consumed (audit, notifications, webhooks, automation) but no code publishes them.
-- `worklog.logged` and `comment.updated` are consumed by the notification schemes but not published; the worklog
-  service publishes `issue.worklogged` instead.
-- `project.created`, `project.updated`, `project.member_added`, `project.role_changed` and `auth.2fa_enabled` have an audit
-  mapping but no producer (two-factor events are published as `user.two_factor_*`).
+- The sprint service publishes `sprint.started` and `sprint.completed` only when the composition root connects a
+  publisher with `sprint.Module.WithEvents`. Until that wiring is in place, starting or completing a sprint publishes
+  nothing.
+- Project creation publishes `project.created` after the creation transaction commits, because the repository creates
+  the project with its members in its own transaction. A failure between the two leaves a project without its event.
+- `project.member_added` and `project.role_changed` carry the user id, not a name, so the audit summary names the
+  member generically.
 - `auth.token_created` and `auth.token_revoked` carry an `api_token` aggregate even though they use the `auth.` prefix.
 
-Resolve these before a new service relies on them: either publish the missing events or drop the dead consumers.
+The test `internal/platform/events/catalog_consistency_test.go` fails when a consumer subscribes to a type that is not in
+its published list. Add a type to the allow-list only with a reason, for types consumed from outside this process.
 
 ## Typed events (protobuf)
 
