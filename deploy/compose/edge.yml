@@ -1,0 +1,48 @@
+# OPTIONAL edge overlay: Caddy v2 with automatic HTTPS and HTTP/3. It is never applied automatically.
+#
+# The production edge (host nginx with ModSecurity/CRS, Anubis and GeoIP) is NOT replaced by this file.
+# This overlay is for a staging host or a future migration, on a machine where ports 80 and 443 are free.
+# Do not start it on the VPS while the host nginx is running: the ports clash and the WAF would be bypassed.
+#
+#   export CORELOG_DOMAIN=staging.example.com ACME_EMAIL=ops@example.com
+#   docker compose --project-directory . \
+#     -f deploy/docker-compose.prod.yml -f deploy/compose/edge.yml up -d
+#
+# Set TRUSTED_PROXIES of the API to the compose network range, as with the nginx edge.
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      CORELOG_DOMAIN: ${CORELOG_DOMAIN:?define CORELOG_DOMAIN (public host name)}
+      ACME_EMAIL: ${ACME_EMAIL:?define ACME_EMAIL (certificate contact)}
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # The admin API listens on localhost inside the container only.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits: {cpus: "0.50", memory: 128M}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:

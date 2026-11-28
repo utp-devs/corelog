@@ -1,0 +1,101 @@
+# Caddy edge for a NEW deployment style (staging, or a future migration).
+#
+# IMPORTANT: this does NOT replace the production edge. Production keeps the host nginx with
+# ModSecurity/CRS, Anubis and GeoIP in front of the containers. Caddy has none of those protections.
+# Use this file only on a host where Caddy owns ports 80 and 443 (never on the VPS that runs the host nginx).
+#
+# Required environment (see deploy/compose/edge.yml):
+#   CORELOG_DOMAIN  public host name; "localhost" gives a locally trusted certificate for tests
+#   ACME_EMAIL      contact address for the certificate authority
+#
+# Upstreams: "ui" (nginx serving the Angular apps) and "api" (the Go core), both on the compose network.
+{
+	email {$ACME_EMAIL}
+
+	# HTTP/3 (QUIC) is on by default in Caddy 2; listed to make the intent explicit.
+	servers {
+		protocols h1 h2 h3
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+		# No read_body / write timeouts: they would cut the long-lived notification stream.
+	}
+}
+
+{$CORELOG_DOMAIN} {
+	encode zstd gzip
+
+	# JSON access log on stdout (collected like any other container log). Credentials never reach the log.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>X-Api-Token delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+
+	# Same headers as web/nginx/security-headers.conf, plus HSTS because this edge terminates TLS.
+	# "header NAME VALUE" sets (replaces) the value, so the headers the ui container adds are not duplicated.
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Live notifications: server-sent events. Flush every write immediately and allow a very long read.
+	@sse path /api/v1/notifications/stream
+	handle @sse {
+		reverse_proxy api:8080 {
+			flush_interval -1
+			transport http {
+				read_timeout 1h
+				write_timeout 1h
+				dial_timeout 5s
+			}
+			health_uri /ready
+			health_interval 15s
+			health_timeout 3s
+		}
+	}
+
+	# Rest of the API. The size limit matches client_max_body_size of web/nginx/default.conf.template.
+	handle /api/* {
+		request_body {
+			max_size 25MB
+		}
+		reverse_proxy api:8080 {
+			transport http {
+				read_timeout 60s
+				dial_timeout 5s
+			}
+			health_uri /ready
+			health_interval 15s
+			health_timeout 3s
+			# Retry once on a connection failure; Caddy only retries when no byte was sent upstream.
+			lb_try_duration 2s
+		}
+	}
+
+	# Everything else is the web image (portal, /workspace, /admin). It has its own /healthz.
+	handle {
+		reverse_proxy ui:8080 {
+			health_uri /healthz
+			health_interval 15s
+			health_timeout 3s
+		}
+	}
+
+	# Request rate limiting: Caddy core has no limiter. The API already limits login, registration and API
+	# tokens per client (RATE_LIMIT_* variables). For an edge limit build Caddy with the caddy-ratelimit
+	# module (xcaddy) and add a "rate_limit" block inside "handle /api/*" keyed on {client_ip}.
+}
