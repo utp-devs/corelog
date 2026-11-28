@@ -116,9 +116,9 @@ services:
       - corelog_avatars:/var/lib/corelog/avatars
       - corelog_logos:/var/lib/corelog/logos
       - corelog_imports:/var/lib/corelog/imports
-    # The API exposes /health (liveness) only; there is no separate readiness endpoint.
+    # /ready answers 200 only while the database responds (use /health for plain liveness).
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ready || exit 1"]
       interval: 15s
       timeout: 3s
       retries: 5
