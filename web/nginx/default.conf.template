@@ -19,7 +19,8 @@ server {
     open_file_cache max=1000 inactive=60s;
     open_file_cache_valid 60s;
 
-    include /etc/nginx/snippets/security-headers.conf;
+    # Security headers are added per static location below, never at server level: proxied /api/ and
+    # event-stream responses keep the headers of the API untouched (the host nginx hides the duplicates).
 
     location = /healthz {
         access_log off;

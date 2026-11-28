@@ -31,7 +31,10 @@ Desde la raíz del repositorio (en un equipo con Docker; no hace falta el VPS):
 ```bash
 sh deploy/vps/nginx/test/run.sh                              # solo nginx -t con certificados autofirmados
 TRAEFIK_CONTAINER=<contenedor-traefik> sh deploy/vps/nginx/test/run.sh   # además prueba nginx -> Traefik
+sh deploy/vps/nginx/test/headers-dedup.sh               # cada cabecera de seguridad aparece una sola vez (levanta hdr-*)
 ```
+
+`headers-dedup.sh` levanta tres contenedores temporales (`hdr-api`, `hdr-ui`, `hdr-host`) en una red propia, publica el 443 en el puerto 18200 y los elimina al terminar. Con `HDR_REF=HEAD` prueba los archivos originales y debe fallar. Detalle de la regla en [docs/vps/07-nginx-configuracion.md](../../../docs/vps/07-nginx-configuracion.md#una-sola-copia-de-cada-cabecera).
 
 En el servidor, con las plantillas ya copiadas a una carpeta de prueba (no a la activa):
 
