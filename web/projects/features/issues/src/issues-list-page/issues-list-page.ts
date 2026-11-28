@@ -38,9 +38,8 @@ import {
   type Issue,
   type SortSpec,
 } from '@corelog/core';
-import { SaveFilterDialog, type SaveFilterRequest } from '@corelog/features/filters';
-import { FilterSubscriptionDialog } from '@corelog/features/filters';
 import { BulkAction } from '@corelog/ui/bulk-bar';
+import { FilterSubscriptionDialog } from '@corelog/ui/filter-subscription-dialog';
 import {
   CoreqlInput,
   type CoreqlSuggestProvider,
@@ -48,6 +47,7 @@ import {
 } from '@corelog/ui/coreql-input';
 import { DataTablePageChange, DataTablePagination, RowMenuItem } from '@corelog/ui/data-table';
 import { Dialog } from '@corelog/ui/dialog';
+import { SaveFilterDialog, type SaveFilterRequest } from '@corelog/ui/save-filter-dialog';
 import { EmptyState } from '@corelog/ui/empty-state';
 import { PageContainer } from '@corelog/ui/page-container';
 import { PageHeader } from '@corelog/ui/page-header';

@@ -19,12 +19,12 @@ import {
 import { EmptyState } from '@corelog/ui/empty-state';
 import { PageContainer } from '@corelog/ui/page-container';
 import { PageHeader } from '@corelog/ui/page-header';
+import { FilterSubscriptionDialog } from '@corelog/ui/filter-subscription-dialog';
 import { Section } from '@corelog/ui/section';
 import { Button } from 'primeng/button';
 import { SelectButton } from 'primeng/selectbutton';
 
 import { FilterShareDialog } from '../filter-share-dialog/filter-share-dialog';
-import { FilterSubscriptionDialog } from '../filter-subscription-dialog/filter-subscription-dialog';
 
 const SCOPES: Array<{ value: FilterScope; label: string }> = [
   { value: 'all', label: 'Todos' },

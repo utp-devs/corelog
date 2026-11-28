@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { AuthStore, User, warnBeforeUnload } from '@corelog/core';
-import { ApiTokensSection } from '@corelog/features/integrations';
+import { ApiTokensSection } from '@corelog/ui/api-tokens';
 import { PageContainer } from '@corelog/ui/page-container';
 import { PageHeader } from '@corelog/ui/page-header';
 import { map } from 'rxjs';

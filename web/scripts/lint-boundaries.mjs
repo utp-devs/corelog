@@ -38,7 +38,22 @@ if (process.argv.includes('--selftest')) {
     {
       file: 'projects/features/issues/src/__fixture__.ts',
       code: "import { X } from '@corelog/features/teams';\n",
-      expect: 'warn',
+      expect: 'error',
+    },
+    {
+      file: 'projects/features/issues/src/__fixture__.ts',
+      code: "const load = () => import('@corelog/features/teams');\n",
+      expect: 'error',
+    },
+    {
+      file: 'projects/features/issues/src/__fixture__.ts',
+      code: "export { T } from '../../teams/src/t';\n",
+      expect: 'error',
+    },
+    {
+      file: 'projects/features/issues/src/__fixture__.ts',
+      code: "const load = () => import('@corelog/features/issues');\nimport { C } from '../../../ui/chart-card';\n",
+      expect: 'none',
     },
     {
       file: 'projects/features/issues/src/__fixture__.ts',

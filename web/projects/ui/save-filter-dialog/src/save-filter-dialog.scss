@@ -1,4 +1,4 @@
-@use '../../../../ui/styles/mixins' as m;
+@use '../../styles/mixins' as m;
 
 .save-filter-dialog {
   @include m.flex-column(var(--cl-space-4));
