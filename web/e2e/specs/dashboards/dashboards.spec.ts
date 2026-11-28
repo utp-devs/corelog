@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, test } from '../../fixtures/test.ts';
 import type { RoleKey } from '../../fixtures/roles.ts';
 import { orgIdBySlug } from '../../lib/api.ts';
@@ -180,7 +181,7 @@ test.describe('paneles', () => {
         },
       );
       data.trackProject('owner', project);
-      const secret = `Secreto ${Math.random().toString(36).slice(2, 8)}`;
+      const secret = `Secreto ${randomBytes(4).toString('hex')}`;
       await createIssueViaApi(owner, project.id, secret);
 
       const dashboard = await data.create<ApiDashboard>('owner', 'dashboards', {
