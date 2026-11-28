@@ -62,7 +62,7 @@ func TestInstallResourceAndShutdown(t *testing.T) {
 	}
 	res := map[string]string{}
 	for _, kv := range spans[0].Resource.Attributes() {
-		res[string(kv.Key)] = kv.Value.Emit()
+		res[string(kv.Key)] = kv.Value.String()
 	}
 	if res["service.name"] != "svc" || res["service.version"] != "1.2.3" || res["deployment.environment"] != "test" {
 		t.Fatalf("resource attributes: %v", res)

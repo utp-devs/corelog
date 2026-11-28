@@ -46,7 +46,7 @@ func newRig(register func(r chi.Router, exp *tracetest.InMemoryExporter)) *rig {
 func attrs(kvs []attribute.KeyValue) map[string]string {
 	m := map[string]string{}
 	for _, kv := range kvs {
-		m[string(kv.Key)] = kv.Value.Emit()
+		m[string(kv.Key)] = kv.Value.String()
 	}
 	return m
 }
@@ -68,7 +68,7 @@ func durationLabels(rm metricdata.ResourceMetrics) string {
 			if h, ok := m.Data.(metricdata.Histogram[float64]); ok {
 				for _, dp := range h.DataPoints {
 					for _, kv := range dp.Attributes.ToSlice() {
-						out = append(out, string(kv.Key)+"="+kv.Value.Emit())
+						out = append(out, string(kv.Key)+"="+kv.Value.String())
 					}
 				}
 			}
