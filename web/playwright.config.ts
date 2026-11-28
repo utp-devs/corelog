@@ -11,6 +11,8 @@ const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height:
 // Specs that test the audit itself: no stack and no login needed.
 const SELFTEST = /layout-audit\.selftest\.spec\.ts$/;
 const SETUP = /global-setup\.ts$/;
+// Documentation screenshots have their own config (playwright.docs.config.ts): never part of this run.
+const DOCS = /e2e[\\/]docs[\\/]/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -40,34 +42,36 @@ export default defineConfig({
       // Logs every role in and writes web/playwright/.auth/<role>.json. Viewport projects depend on it.
       name: 'setup',
       testMatch: SETUP,
+      testIgnore: DOCS,
     },
     {
       name: 'selftest',
       testMatch: SELFTEST,
+      testIgnore: DOCS,
       use: { ...desktop },
     },
     {
       name: 'desktop',
-      testIgnore: [SELFTEST, SETUP],
+      testIgnore: [SELFTEST, SETUP, DOCS],
       dependencies: ['setup'],
       use: { ...desktop },
     },
     {
       name: 'tablet',
-      testIgnore: [SELFTEST, SETUP],
+      testIgnore: [SELFTEST, SETUP, DOCS],
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 } },
     },
     {
       // Dark theme runs: same viewports, the dark color scheme and the stored dark theme (see fixtures/test.ts).
       name: 'desktop-dark',
-      testIgnore: [SELFTEST, SETUP],
+      testIgnore: [SELFTEST, SETUP, DOCS],
       dependencies: ['setup'],
       use: { ...desktop, colorScheme: 'dark' },
     },
     {
       name: 'tablet-dark',
-      testIgnore: [SELFTEST, SETUP],
+      testIgnore: [SELFTEST, SETUP, DOCS],
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
@@ -77,7 +81,7 @@ export default defineConfig({
     },
     {
       name: 'mobile-dark',
-      testIgnore: [SELFTEST, SETUP],
+      testIgnore: [SELFTEST, SETUP, DOCS],
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],
@@ -88,7 +92,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      testIgnore: [SELFTEST, SETUP],
+      testIgnore: [SELFTEST, SETUP, DOCS],
       dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true },
     },

@@ -2,6 +2,24 @@
 
 Esta guía describe cómo usar CoreLog según lo que puedes hacer en cada proyecto. Las reglas de permisos son las que aplica el servidor; la interfaz oculta o deshabilita lo que no puedes hacer, pero la decisión final siempre la toma la API.
 
+## Iniciar sesión y crear una cuenta
+
+Entra con tu correo y tu contraseña. Si tu cuenta tiene verificación en dos pasos, CoreLog pide además el código de tu aplicación de autenticación.
+
+![Pantalla de inicio de sesión](assets/guia/inicio-de-sesion.webp)
+
+*Inicio de sesión.*
+
+Para crear una cuenta, el registro tiene tres pasos: tus datos (nombres, apellidos y teléfono con prefijo del país), tu cuenta (correo y contraseña) y la privacidad, donde lees y aceptas los documentos legales obligatorios. El consentimiento para recibir novedades del producto es opcional.
+
+![Registro, paso 1: tus datos](assets/guia/registro-datos.webp)
+
+*Registro, paso 1: datos personales.*
+
+![Registro, paso 3: consentimientos](assets/guia/registro-consentimientos.webp)
+
+*Registro, paso 3: lectura y aceptación de los documentos legales.*
+
 ## Roles
 
 Hay un rol global y tres roles por proyecto.
@@ -46,6 +64,10 @@ Los propietarios y administradores de la organización actúan como lead en todo
 - **Notificaciones:** la campana de la cabecera muestra cuántos avisos tienes sin leer y se actualiza en tiempo real. Ver "Notificaciones".
 
 ## Proyectos
+
+![Listado de proyectos](assets/guia/proyectos-lista.webp)
+
+*Listado de proyectos con búsqueda, filtros y ordenación.*
 
 ### Crear un proyecto
 
@@ -134,6 +156,10 @@ Una organización agrupa personas, equipos, proyectos y catálogos. Cada persona
 | **Miembro** | Ve los proyectos abiertos y trabaja en los suyos. Puede crear proyectos si la política de la organización lo permite |
 | **Invitado** | Solo ve los proyectos en los que tiene un rol directo o a través de un equipo. No crea proyectos |
 
+![Resumen de la organización Acme](assets/guia/organizacion-resumen.webp)
+
+*Resumen de la organización: miembros, proyectos, equipos e invitaciones pendientes.*
+
 ### Invitar a una persona
 
 1. Entra en **Organización > Invitaciones** (administrador o propietario).
@@ -160,6 +186,14 @@ El administrador define lo que usan todos los proyectos de la organización:
 - **Auditoría** (**Organización > Auditoría**): ver "Seguridad".
 
 ## Incidencias
+
+![Vista de una incidencia](assets/guia/incidencia.webp)
+
+*Vista de una incidencia: descripción, tiempo, subtareas y panel de detalles.*
+
+![Vista de una incidencia con el tema oscuro](assets/guia/incidencia-oscuro.webp)
+
+*La misma incidencia con el tema oscuro (Perfil > Apariencia).*
 
 ### Tipos, prioridades y resoluciones
 
@@ -269,6 +303,14 @@ Solo el lead edita el flujo. Un viewer solo puede cambiar el estado de una incid
 
 El tablero (`/projects/<clave>/board`) muestra una columna por grupo de estados. Arrastra una tarjeta a otra columna para ejecutar la transición; si el flujo necesita datos (resolución, comentario), se abre un diálogo.
 
+![Tablero de un proyecto Scrum](assets/guia/tablero.webp)
+
+*Tablero de un proyecto Scrum con el sprint activo y sus columnas.*
+
+![Tablero con el tema oscuro](assets/guia/tablero-oscuro.webp)
+
+*El tablero con el tema oscuro.*
+
 - **Columnas:** el lead las crea, renombra, reordena y asigna estados a cada una en el panel de configuración del tablero.
 - **Límite WIP:** número máximo de tarjetas de una columna. Con el límite lleno la columna no acepta más y la API responde 409. Se cambia en la cabecera de la columna.
 - **Calles (swimlanes):** agrupan las tarjetas en filas por **responsable**, **épica**, **historia (subtareas bajo su padre)** o por **consulta** (cada calle es una consulta CoreQL). Elige la agrupación en el selector del tablero. Las calles se pueden contraer.
@@ -282,6 +324,10 @@ Solo los proyectos con la plantilla Scrum tienen sprints.
 ### Backlog
 
 `/projects/<clave>/backlog` lista las incidencias por orden de prioridad, con los sprints planificados y el activo en la parte superior. Arrastra una incidencia para reordenarla o para llevarla a un sprint. Un contributor puede ordenar el backlog; el lead gestiona los sprints.
+
+![Backlog con las incidencias del proyecto](assets/guia/backlog.webp)
+
+*Backlog: incidencias en orden de prioridad y sprints planificados.*
 
 ### Iniciar un sprint
 
@@ -315,6 +361,10 @@ Requiere el permiso de gestionar versiones (lead de forma predeterminada).
 ## Búsqueda y CoreQL
 
 La búsqueda global de la cabecera (atajo `/` o `Ctrl+K`) encuentra proyectos e incidencias por texto. El **navegador de incidencias** (`/issues`) permite además buscar con **CoreQL**, un lenguaje de consultas.
+
+![Búsqueda avanzada con una consulta CoreQL](assets/guia/busqueda-coreql.webp)
+
+*Búsqueda avanzada: una consulta CoreQL y sus resultados.*
 
 ### Gramática
 
@@ -389,6 +439,10 @@ Un filtro guarda una consulta CoreQL, las columnas y el orden.
 
 `/notes` es un bloc privado: solo tú ves tus notas.
 
+![Notas personales con etiquetas y colores](assets/guia/apuntes.webp)
+
+*Mis apuntes: notas fijadas, colores y etiquetas.*
+
 1. Pulsa **Nueva nota** (o la tecla `n`) y escribe título, texto y etiquetas (hasta 10, de 30 caracteres).
 2. Elige un color y **fija** las importantes para que queden arriba.
 3. Enlaza una nota a una incidencia con el selector de incidencias; desde la incidencia se llega a la nota.
@@ -397,6 +451,18 @@ Un filtro guarda una consulta CoreQL, las columnas y el orden.
 ## Informes
 
 En **Informes** (`/projects/<clave>/reports`) hay once informes. Casi todos aceptan un rango de fechas (por defecto los últimos 30 días, máximo 366), un filtro CoreQL opcional y una agrupación.
+
+![Centro de informes del proyecto](assets/guia/informes-centro.webp)
+
+*Centro de informes agrupados por tema.*
+
+![Informe de burndown del sprint](assets/guia/informe-burndown.webp)
+
+*Un informe: burndown del sprint con sus parámetros.*
+
+![Informe de burndown con el tema oscuro](assets/guia/informe-burndown-oscuro.webp)
+
+*El mismo informe con el tema oscuro.*
 
 | Informe | Qué muestra |
 |---|---|
@@ -418,6 +484,10 @@ Los informes de sprint piden elegir el sprint. Las gráficas tienen una tabla eq
 
 Un panel es una página de gadgets. **Mi resumen** (`/dashboard`) es tu panel predeterminado; en **Paneles** (`/dashboards`) creas más.
 
+![Panel con gadgets](assets/guia/paneles.webp)
+
+*Un panel con gadgets: incidencias asignadas, actividad y gráfico de creadas frente a resueltas.*
+
 1. Pulsa **Nuevo panel**, ponle nombre y elige una distribución en columnas.
 2. En el editor, añade gadgets (hasta 20), configura cada uno y arrástralos entre columnas.
 3. Guarda. **Duplicar** crea una copia que puedes editar libremente.
@@ -430,6 +500,10 @@ Gadgets disponibles: asignadas a mí, creadas por mí, resultados de un filtro, 
 
 `/projects/<clave>/roadmap` muestra una línea de tiempo del proyecto.
 
+![Hoja de ruta con una épica en la línea de tiempo](assets/guia/hoja-de-ruta.webp)
+
+*Hoja de ruta: línea de tiempo con épicas y sprints.*
+
 - **Agrupar por:** épica, versión o sprint.
 - **Filtrar:** todas, abiertas o terminadas.
 - Las barras de las épicas usan su fecha de inicio y límite; si no las tienen, se deducen de sus incidencias hijas. Una barra sin fechas se muestra como "sin planificar".
@@ -439,6 +513,10 @@ Gadgets disponibles: asignadas a mí, creadas por mí, resultados de un filtro, 
 ## Calendario
 
 `/calendar` muestra tus eventos y los del proyecto, junto con sprints, versiones y fechas límite de incidencias. Hay vistas de mes, semana, día y agenda.
+
+![Calendario en vista de semana](assets/guia/calendario-semana.webp)
+
+*Calendario en vista de semana con eventos propios.*
 
 ### Crear un evento
 
@@ -470,9 +548,17 @@ Los avisos llegan al instante sin recargar la página: la aplicación mantiene a
 
 Cada vez que se abre una sesión nueva en tu cuenta recibes en el momento un aviso de seguridad (en la aplicación y, según tus preferencias, por correo) con la fecha del inicio de sesión y dos acciones: **Ver mis sesiones** (te lleva a **Perfil > Seguridad**) y **No fui yo**. Si fuiste tú, ignóralo. Si no, pulsa **No fui yo**: se cierra esa sesión de inmediato y se te recomienda cambiar la contraseña.
 
+![Alerta de nuevo inicio de sesión con las acciones No fui yo y Ver mis sesiones](assets/guia/alerta-nuevo-inicio-de-sesion.webp)
+
+*La alerta aparece al instante en la sesión abierta cuando la cuenta inicia sesión desde otro dispositivo.*
+
 ### Qué avisa y a quién
 
 Un **esquema de notificaciones** decide, para cada evento, a quién avisar y por qué canal (en la aplicación, por correo o ambos). Los eventos son: incidencia creada, asignada, comentada, mencionada, transicionada, resuelta o actualizada; comentario editado; tiempo registrado; versión publicada; sprint iniciado o completado; y suscripción de filtro. Los destinatarios pueden ser el informador, el responsable, los seguidores, el lead del proyecto, el lead del componente, las personas mencionadas, el autor de un comentario al que se responde, una persona, un equipo o un rol del proyecto.
+
+![Editor del esquema de notificaciones del proyecto](assets/guia/esquema-de-notificaciones.webp)
+
+*Esquema de notificaciones del proyecto: filas heredadas de la organización y personalizables.*
 
 - **Esquema predeterminado:** avisa en la aplicación al responsable asignado, a quien es mencionado y al autor de un comentario al que responden.
 - **Esquema de la organización:** sustituye el predeterminado evento por evento. Se edita en **Administración > Organización > Notificaciones** (`/admin/organization/notifications`); también por API: `GET`/`PUT /organizations/{org}/notification-scheme`.
@@ -488,11 +574,31 @@ En **Perfil > Notificaciones** (`/profile/notifications`) cada persona decide:
 2. **Correo:** **inmediato** (un correo por aviso), **resumen diario** (un solo correo con todos los avisos del día, a la hora que configura el administrador) o **desactivado**. Solo afecta a los eventos que el esquema envía por correo.
 3. **Mis propias acciones:** recibir también avisos de lo que haces tú.
 
+![Preferencias de notificación de la cuenta](assets/guia/preferencias-de-notificacion.webp)
+
+*Preferencias personales de notificación.*
+
 Los correos salen por una cola con reintentos. Los administradores de la plataforma ven la cola y los envíos fallidos en **Administración > Cola de correo** y pueden reintentar uno; los trabajos programados (resumen, depuración, suscripciones) se ven en **Administración > Trabajos programados**.
+
+![Cola de correo de la plataforma](assets/guia/plataforma-bandeja-de-correo.webp)
+
+*Cola de correo (administradores de la plataforma); las direcciones se muestran enmascaradas.*
+
+![Trabajos programados de la plataforma](assets/guia/plataforma-tareas-programadas.webp)
+
+*Trabajos programados y el resultado de su última ejecución.*
 
 ## Automatización
 
 Las reglas de automatización ejecutan acciones cuando ocurre algo en un proyecto. El lead las gestiona en **Proyecto > Configuración > Automatización** (lista de reglas con su estado, y un constructor para crear o editar cada regla: elige el disparador, añade condiciones y acciones, y activa o desactiva la regla). Cada regla muestra su historial de ejecuciones. También están disponibles por API (`/projects/{project}/automation-rules`).
+
+![Lista de reglas de automatización de un proyecto](assets/guia/automatizacion-reglas.webp)
+
+*Reglas de automatización de un proyecto.*
+
+![Constructor de reglas de automatización](assets/guia/automatizacion-constructor.webp)
+
+*Constructor de reglas: cuándo, solo si y entonces, con valores inteligentes.*
 
 Una regla tiene un **disparador** ("cuando"), **condiciones** ("si", todas deben cumplirse, hasta 10) y **acciones** ("entonces", de 1 a 10).
 
@@ -535,6 +641,14 @@ Para evitar bucles, una regla que se dispara por el efecto de otra regla se deti
 ## Webhooks
 
 Un webhook envía a una URL externa cada evento al que se suscribe. Los gestionan los propietarios y administradores de la organización en **Administración > Organización > Webhooks** (`/admin/organization/webhooks`), o por la API (`/organizations/{org}/webhooks`). Desde la pantalla creas, editas, activas o desactivas, pruebas, rotas el secreto y revisas las entregas.
+
+![Lista de webhooks de la organización](assets/guia/webhooks-lista.webp)
+
+*Webhooks de la organización con sus eventos y estado.*
+
+![Diálogo para crear un webhook](assets/guia/webhooks-dialogo.webp)
+
+*Crear un webhook: dirección, eventos y proyecto opcional.*
 
 1. Crea el webhook con nombre, URL `http` o `https` pública, los eventos y, si quieres, un filtro CoreQL. Eventos disponibles: `issue.created`, `issue.updated`, `issue.transitioned`, `issue.deleted`, `issue.restored`, `comment.created`, `sprint.started`, `sprint.completed` y `version.released` (o `*` para todos). Las URLs privadas, locales o internas se rechazan.
 2. La respuesta incluye el **secreto de firma** (`whsec_...`) una sola vez. Guárdalo; `POST .../rotate-secret` genera uno nuevo.
@@ -591,6 +705,14 @@ Responde con un código 2xx en menos de 10 segundos. Si no, CoreLog reintenta ha
 
 Un token de API personal permite que un script o una integración use la API con tus permisos, sin contraseña.
 
+![Tokens de acceso personales](assets/guia/perfil-tokens.webp)
+
+*Perfil > Tokens de acceso: solo se muestra el prefijo de cada token.*
+
+![Lista de tokens con los revocados visibles](assets/guia/perfil-tokens-revocados.webp)
+
+*Con **Mostrar tokens revocados** aparecen atenuados y con su fecha de revocación.*
+
 1. Entra en **Perfil > Tokens** (`/profile/tokens`) y pulsa **Crear token** con un nombre, el alcance y, opcionalmente, una caducidad (máximo 366 días). La gestión de tokens exige sesión iniciada (equivale a `POST /api/v1/me/api-tokens`).
 2. Copia el valor (`cl_pat_...`): solo se muestra una vez; en el sistema se guarda únicamente su huella.
 3. Úsalo como `Authorization: Bearer cl_pat_...`.
@@ -611,6 +733,14 @@ Un token nunca puede hacer más que su dueño y no sirve para iniciar sesión, c
 - **Exportar incidencias a CSV:** desde el listado de incidencias, desde **Proyecto > Configuración > Exportar** o por la API (ver "Incidencias").
 - **Copia completa de un proyecto en JSON** (**Proyecto > Configuración > Exportar**, o `GET /projects/{project}/export/project.json`): incluye proyecto, incidencias, comentarios, registros de trabajo y vínculos, con límites de tamaño (el campo `truncated` avisa si se recortó). Solo el lead y los administradores.
 - **Exportar auditoría a CSV:** ver "Seguridad".
+
+![Asistente de importación: correspondencia de columnas](assets/guia/importacion-mapeo.webp)
+
+*Importación desde CSV, paso 2: correspondencia de columnas a campos.*
+
+![Página de exportación del proyecto](assets/guia/exportacion.webp)
+
+*Exportación de incidencias y copia completa del proyecto.*
 
 ## Seguridad
 
@@ -641,9 +771,17 @@ Tras 5 intentos fallidos de iniciar sesión en una cuenta en 15 minutos, la cuen
 
 En **Perfil > Seguridad** ves tus sesiones abiertas (dispositivo y última actividad). Puedes cerrar una o **cerrar todas las demás**. Si ves una sesión que no reconoces, ciérrala y cambia la contraseña; las altas desde dispositivos nuevos también te llegan como alerta (ver "Notificaciones"). Desactivar tu cuenta (**Perfil > Privacidad**) cierra todas las sesiones.
 
+![Sesiones abiertas en Perfil > Seguridad](assets/guia/perfil-seguridad-sesiones.webp)
+
+*Sesiones abiertas: dispositivo, inicio y última actividad.*
+
 ### Auditoría
 
 La auditoría registra quién hizo qué y cuándo: cambios de roles y permisos, inicios de sesión relevantes, 2FA, tokens, webhooks, borrados y cambios de configuración. Cada entrada tiene una descripción legible, la persona, la dirección y el identificador de la petición.
+
+![Registro de auditoría de la organización](assets/guia/auditoria.webp)
+
+*Auditoría de la organización con filtros y detalle por entrada.*
 
 - **Organización > Auditoría** (propietarios y administradores): eventos de la organización, con filtros por fecha, persona, tipo y entidad, y **exportación a CSV**.
 - **Organización > Auditoría de la plataforma** (administradores de la plataforma): todos los eventos.
@@ -669,6 +807,14 @@ Muchos elementos no se borran de inmediato: se marcan como eliminados y dejan de
 ## Atajos de teclado
 
 Los atajos funcionan fuera de los campos de texto. Pulsa `?` para ver la lista.
+
+![Ventana de atajos de teclado](assets/guia/atajos-de-teclado.webp)
+
+*Ventana de atajos (tecla ?).*
+
+![Paleta de comandos](assets/guia/paleta-de-comandos.webp)
+
+*Paleta de comandos (Ctrl+K).*
 
 | Atajo | Acción |
 |---|---|
@@ -710,3 +856,14 @@ El lead abre **Ajustes > Flujo de trabajo** y edita estados y transiciones en el
 - **Conflicto (409):** la acción no es válida en el estado actual. Por ejemplo, la columna destino tiene su límite WIP lleno, el sprint no está planificado, o ya hay otro sprint activo.
 - **Datos no válidos (422):** revisa las fechas (formato AAAA-MM-DD, y el fin no puede ser anterior al inicio) y los campos obligatorios.
 - **No encontrado (404):** el recurso no existe o no pertenece al proyecto indicado.
+
+## Regenerar las capturas
+
+Las imágenes de esta guía (`docs/assets/guia/`) se generan con Playwright contra una instalación local con los datos de ejemplo, de modo que se pueden rehacer cuando cambie la interfaz:
+
+1. Levanta la API y la base de datos con los datos de ejemplo del escenario `e2e` (cuenta propietaria `owner@corelog.test`, administradora de la plataforma `admin@corelog.local` y la organización `acme` con el proyecto `SCRUM`).
+2. Sirve la aplicación web en `http://localhost:5173` (`sh scripts/dev-host.sh` dentro de `web/`) o indica otra dirección con `E2E_BASE_URL`.
+3. Define la contraseña de las cuentas de ejemplo en `E2E_USER_PASSWORD` o en el archivo `web/.env.e2e` (no versionado).
+4. Desde `web/`, ejecuta `npm run docs:screenshots`.
+
+Las capturas son WebP de 1440x900 con el tema claro (algunas con el oscuro) y pesan menos de 250 KB cada una. La ejecución es independiente de las pruebas de regresión: no forma parte de `npm run e2e`. Lo que una captura necesita crear (un webhook, una regla, eventos de calendario, una cuenta temporal) se crea por la API y se elimina al terminar; la cuenta temporal de la alerta de inicio de sesión se desactiva al final.

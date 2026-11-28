@@ -25,7 +25,8 @@
     "test:features": "ng test features --watch=false",
     "test:apps": "ng test portal --watch=false && ng test workspace --watch=false && ng test admin --watch=false",
     "test:all": "npm run test:core && npm run test:ui && npm run test:features && npm run test:apps",
-    "test": "npm run test:all"
+    "test": "npm run test:all",
+    "docs:screenshots": "playwright test --config playwright.docs.config.ts"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
