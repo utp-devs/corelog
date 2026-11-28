@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package corelog.events.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// EventEnvelope is the common wrapper of every domain event exchanged between
+// CoreLog services (outbox dispatchers, realtime, chat, meet, worker).
+//
+// Payload choice: the payload is opaque bytes plus a content type instead of
+// google.protobuf.Any. Existing events carry free-form JSON objects that are
+// stored as JSONB and forwarded unchanged to webhooks, and Any would force
+// every producer to have a compiled message for each payload and every
+// consumer to link all of them. With bytes, a consumer decodes only the types
+// it understands and relays the rest untouched. Events that already have a
+// protobuf message (for example SessionRevoked) set payload_content_type to
+// "application/x-protobuf; type=<full message name>"; legacy ones use
+// "application/json".
+message EventEnvelope {
+  // Unique event identifier (UUID).
+  string id = 1;
+  // Event type string, for example "issue.created".
+  string type = 2;
+  // Kind of entity the event is about, for example "issue".
+  string aggregate_type = 3;
+  // Identifier of that entity (UUID).
+  string aggregate_id = 4;
+  // Organization the event belongs to (UUID); empty for global events.
+  string organization_id = 5;
+  // User that caused the event (UUID); empty for system events.
+  string actor_id = 6;
+  // Moment the change happened, in UTC.
+  google.protobuf.Timestamp occurred_at = 7;
+  // Version of the payload schema of this event type; starts at 1.
+  int32 schema_version = 8;
+  // Identifier shared by every event of one request or workflow.
+  string correlation_id = 9;
+  // Identifier of the event that directly caused this one.
+  string causation_id = 10;
+  // Serialized payload, interpreted according to payload_content_type.
+  bytes payload = 11;
+  // Media type of payload, for example "application/json".
+  string payload_content_type = 12;
+}
