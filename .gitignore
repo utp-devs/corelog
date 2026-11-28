@@ -235,3 +235,4 @@ GEMINI.md
 
 # Files written by the import tests
 /cmd/api/data/
+/cmd/internal/app/data/

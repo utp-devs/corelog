@@ -129,7 +129,7 @@ corelog/
 └── openapi.yaml              contrato de la API (OpenAPI 3)
 ```
 
-Los módulos no se importan entre sí: cada uno declara los puertos que necesita y `cmd/api` conecta los adaptadores. Los eventos de dominio se publican en una tabla *outbox* dentro de la misma transacción; trabajos en segundo plano (correo, resumen, suscripciones, depuración) y el flujo SSE los consumen. Detalles del frontend en [`web/README.md`](web/README.md).
+Los módulos no se importan entre sí: cada uno declara los puertos que necesita y `cmd/internal/app` (raíz de composición compartida por `cmd/api` y `cmd/worker`) conecta los adaptadores. Los eventos de dominio se publican en una tabla *outbox* dentro de la misma transacción; trabajos en segundo plano (correo, resumen, suscripciones, depuración) y el flujo SSE los consumen. Detalles del frontend en [`web/README.md`](web/README.md).
 
 Flujo de una solicitud, por ejemplo crear una incidencia: `adapter/in/http` -> puerto de entrada -> `usecase` (autorización y orquestación) -> `domain` -> puerto de salida -> `adapter/out/postgres`.
 
