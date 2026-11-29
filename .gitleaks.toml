@@ -20,3 +20,9 @@ paths = [
 [[allowlists]]
 description = "Fake access key in a config test fixture"
 regexes = ['''GK0123456789abcdef01234567''']
+
+# The object storage init script reads its credentials from environment variables (names only, no values).
+[[allowlists]]
+description = "Variable names in the object storage init script"
+targetRules = ["generic-api-key"]
+paths = ['''^deploy/objectstore/garage-init\.sh$''']
