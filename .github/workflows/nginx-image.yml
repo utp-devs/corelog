@@ -1,0 +1,89 @@
+name: nginx image (manual)
+
+# Optional build of the host nginx image (docs/vps/recursos/nginx-image). Runs only on manual dispatch.
+# The delivery path to the VPS is a docker save/load by the operator; this workflow is a reproducible
+# build with a smoke test. Push to GHCR happens only when "push" is checked and the revision is a tag like 1.31.9-r3.
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Image revision, <nginx version>-r<revision>, for example 1.31.9-r3"
+        required: true
+        type: string
+      push:
+        description: "Push ghcr.io/utp-devs/nginx-clang-otel:<revision> (leave unchecked for a build-only run)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      IMAGE: ghcr.io/utp-devs/nginx-clang-otel
+    steps:
+      - name: Validate revision
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if ! printf '%s' "$REVISION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$'; then
+            echo "revision must look like 1.31.9-r3" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (load into the runner for the smoke test)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docs/vps/recursos/nginx-image
+          file: docs/vps/recursos/nginx-image/Dockerfile
+          load: true
+          tags: ${{ env.IMAGE }}:${{ inputs.revision }}
+          cache-from: type=gha,scope=nginx-image
+          cache-to: type=gha,mode=max,scope=nginx-image
+
+      - name: Smoke test (nginx -V, module loads, nginx -t)
+        env:
+          IMG: ${{ env.IMAGE }}:${{ inputs.revision }}
+        run: |
+          set -eu
+          docker run --rm --entrypoint /usr/sbin/nginx "$IMG" -V 2>&1 | grep -q -- '--with-compat'
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cat > "$RUNNER_TEMP/smoke/nginx.conf" <<'CONF'
+          load_module modules/ngx_otel_module.so;
+          events { worker_connections 16; }
+          http {
+              otel_service_name smoke;
+              otel_exporter { endpoint 127.0.0.1:4317; }
+              otel_trace off;
+              server { listen 8080; location / { return 200; } }
+          }
+          CONF
+          docker run --rm -v "$RUNNER_TEMP/smoke:/smoke:ro" --entrypoint /usr/sbin/nginx "$IMG" -t -c /smoke/nginx.conf
+
+      - name: Push (only when requested)
+        if: inputs.push
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        if: inputs.push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docs/vps/recursos/nginx-image
+          file: docs/vps/recursos/nginx-image/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ inputs.revision }}
+          cache-from: type=gha,scope=nginx-image
+          cache-to: type=gha,mode=max,scope=nginx-image
