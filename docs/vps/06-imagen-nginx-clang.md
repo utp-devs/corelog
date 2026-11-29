@@ -5,7 +5,7 @@
 **Objetivo:** construir una imagen de Nginx **mínima, reproducible y verificable** que incluya los módulos de seguridad (ModSecurity, GeoIP2, headers-more, Brotli) compilados desde las fuentes originales con Clang/LLVM.
 
 - Dockerfile vigente: [`recursos/nginx-image/Dockerfile`](recursos/nginx-image/Dockerfile). Todas las revisiones publicadas están archivadas en [`releases/`](recursos/nginx-image/releases/) y descritas en el [`CHANGELOG`](recursos/nginx-image/CHANGELOG.md).
-- Etiqueta vigente: **`nginx-clang:1.31.9-r2`** (`<versión de nginx>-r<revisión>`; el esquema de versionado está en [16](16-mantenimiento-y-versionado-de-la-imagen.md)).
+- Etiqueta vigente: **`nginx-clang:1.31.9-r3`** (incluye `ngx_otel_module`, ver [sección 12](#12-módulo-opentelemetry-ngx_otel_module)) (`<versión de nginx>-r<revisión>`; el esquema de versionado está en [16](16-mantenimiento-y-versionado-de-la-imagen.md)).
 - Origen: la primera versión (`1.31.6-r1`) viene del proyecto `warlay` (`tools/nginx-image/`) y corría en el servidor de referencia. La revisión actual se **reconstruyó en el servidor nuevo** (Debian 13), con las dependencias actualizadas y un diseño de build más rápido, y **se desplegó en ambos servidores** (el nuevo y el de referencia).
 
 ## 1. Por qué compilarla
@@ -17,7 +17,7 @@
 | OpenSSL, PCRE y zlib de la distro | Versiones recientes, descargadas de sus proyectos, verificadas y enlazadas estáticamente |
 | Compilada con GCC y banderas genéricas | Clang con LTO, `FORTIFY_SOURCE=3`, `RELRO`/`now`, protector de pila |
 | Todos los módulos de nginx | Sin los que un servidor solo-proxy no usa (DAV, FLV, MP4, autoindex, SSI, FastCGI…) |
-| ~190 MB | **~32 MB** |
+| ~190 MB | **~32 MB** (`1.31.9-r2`); **~46 MB** con el módulo de OpenTelemetry (`1.31.9-r3`) |
 
 El coste: hay que reconstruirla para cada parche de seguridad de Nginx, OpenSSL, zlib o sus dependencias. Ver [16](16-mantenimiento-y-versionado-de-la-imagen.md).
 
@@ -44,7 +44,9 @@ El Dockerfile es un **grafo de etapas** que BuildKit ejecuta en paralelo cuando 
 | `brotli` | `ngx_brotli` con Brotli recompilado desde la versión fijada |
 | `srcs` | Fuentes de nginx y de los módulos de terceros, descargadas y verificadas |
 | `modsecurity` | `libmodsecurity` como biblioteca compartida con sus dependencias estáticas |
+| `otel-grpc` | Dependencias de `ngx_otel_module`: gRPC, protobuf, abseil, re2 y el SDK de OpenTelemetry (se descargan y compilan con el CMake del módulo), OpenSSL **con hilos** y c-ares. No depende de nginx: caché propia |
 | `nginx` | Reúne todo, compila nginx y sus módulos, **comprueba el enlace estático** |
+| `otel-module` | Compila `ngx_otel_module.so` contra el árbol y `objs/` de la etapa `nginx` (mismas banderas de configure) |
 | `rootfs` | Sistema de archivos mínimo con solo las bibliotecas que cargan los binarios |
 | `runtime` | `FROM scratch`: copia `rootfs` + los binarios compilados |
 
@@ -73,13 +75,14 @@ El **Dockerfile es la única fuente de verdad**: todas las versiones son `ARG` e
 | headers-more-nginx-module | 0.42 | SHA-256 fijado |
 | ngx_http_geoip2_module | 3.4 | SHA-256 fijado |
 | ngx_brotli | 53e0fb5 (commit) | SHA-256 fijado |
+| ngx_otel_module (OpenTelemetry) | 0.1.2 | Etiqueta del repositorio `nginxinc/nginx-otel` y SHA-256 del archivo; gRPC 1.49.4 y SDK 1.11.0 fijados por commit en su CMake |
 
 **Dos niveles de verificación.** Firma GPG o suma publicada por el propio proyecto (autenticidad) donde existe; SHA-256 fijado en el Dockerfile para el resto (inmutabilidad: si el archivo cambia upstream, el build falla). Un hash fijado **no** prueba que el archivo fuera legítimo al fijarlo; prueba que no cambió después.
 
 Las etiquetas OCI y `nginx-clang.*` de la imagen llevan la versión de cada componente principal:
 
 ```bash
-docker image inspect nginx-clang:1.31.9-r2 --format '{{range $k,$v := .Config.Labels}}{{$k}}={{$v}}{{println}}{{end}}'
+docker image inspect nginx-clang:1.31.9-r3 --format '{{range $k,$v := .Config.Labels}}{{$k}}={{$v}}{{println}}{{end}}'
 ```
 
 ## 4. Banderas de compilación
@@ -125,6 +128,7 @@ Dinámicos (en `/usr/lib/nginx/modules/`):
 | `ngx_http_headers_more_filter_module.so` | Borrar/escribir cabeceras (p. ej. ocultar `Server`) |
 | `ngx_http_brotli_filter_module.so`, `ngx_http_brotli_static_module.so` | Compresión Brotli |
 | `ngx_stream_module.so` | Proxy TCP/UDP |
+| `ngx_otel_module.so` | Trazas OpenTelemetry (OTLP/gRPC, solo trazas). Ver [sección 12](#12-módulo-opentelemetry-ngx_otel_module) y [trazabilidad](../trazabilidad.md) |
 
 Rutas fijadas en el binario: `--conf-path=/etc/nginx/nginx.conf`, `--http-log-path=/var/log/nginx/access.log`, `--error-log-path=stderr`, `--pid-path=/run/nginx.pid`, `--modules-path=/usr/lib/nginx/modules`, temporales en `/var/lib/nginx/*`.
 
@@ -147,7 +151,7 @@ Se compila como biblioteca compartida con sus dependencias enlazadas de forma es
 
 La imagen final es `FROM scratch`. Se construye un `rootfs` con:
 
-- Las bibliotecas que realmente cargan los binarios: `libc6`, `libcrypt1`, `libgcc-s1`, `libstdc++6`, `gcc-14-base`, copiadas de paquetes Debian 13 **totalmente actualizados** (`apt-get upgrade` previo).
+- Las bibliotecas que realmente cargan los binarios: `libc6`, `libcrypt1`, `libgcc-s1`, `libstdc++6`, `gcc-14-base`, `libcares2` (runtime de c-ares para `ngx_otel_module`), copiadas de paquetes Debian 13 **totalmente actualizados** (`apt-get upgrade` previo).
 - Un registro por paquete en `/var/lib/dpkg/status.d/` (como hacen las imágenes *distroless*): los escáneres de vulnerabilidades (Trivy, Grype, Scout) siguen viendo y reportando esas bibliotecas aunque no haya `apt`.
 - `passwd`/`group` mínimos (`root`, `www-data`, `nobody`) con shell `/sbin/nologin`.
 - Directorios de trabajo `/var/lib/nginx/*` con dueño `www-data` (uid 33).
@@ -176,30 +180,30 @@ cd docs/vps/recursos/nginx-image
 
 `build.sh` deduce la etiqueta del propio Dockerfile (`nginx-clang:<NGINX_VERSION>-<IMAGE_REVISION>`), guarda el registro en `build-<tag>.log`, **verifica** la imagen, ejecuta la **prueba funcional** y archiva el Dockerfile en `releases/`.
 
-Equivalente manual: `docker build -t nginx-clang:1.31.9-r2 .`
+Equivalente manual: `docker build -t nginx-clang:1.31.9-r3 .`
 
 ### Verificar la imagen
 
 ```bash
-docker run --rm --entrypoint /usr/sbin/nginx nginx-clang:1.31.9-r2 -V
+docker run --rm --entrypoint /usr/sbin/nginx nginx-clang:1.31.9-r3 -V
 #  nginx version: nginx/1.31.9
 #  built by clang 23.1.5 (...)
 #  built with OpenSSL 3.5.9 ...
 
-c=$(docker create nginx-clang:1.31.9-r2)
+c=$(docker create nginx-clang:1.31.9-r3)
 docker export "$c" | tar -t | grep -E 'usr/lib/nginx/modules/|opt/modsecurity/lib|usr/sbin/nginx'
 docker export "$c" | tar -t | grep -cE '^(bin|usr/bin)/(sh|bash)$'     # 0: sin shell
 docker rm "$c"
 ```
 
-Resultado verificado: siete módulos `.so`, `libmodsecurity.so.3.0.17`, ningún `sh`, 31,7 MB.
+Resultado verificado de `1.31.9-r2`: siete módulos `.so`, `libmodsecurity.so.3.0.17`, ningún `sh`, 31,7 MB. De `1.31.9-r3`: ocho módulos `.so` (se añade `ngx_otel_module.so`), los mismos `libmodsecurity` y `libcares.so.2`, ningún `sh`, 46,0 MB.
 
 ### Prueba funcional (`smoke-test.sh`)
 
 [`recursos/nginx-image/smoke-test.sh`](recursos/nginx-image/smoke-test.sh) arranca un nginx **de prueba** en puertos altos de loopback (18998 y 18999), con su propia configuración mínima, de modo que puede correr junto al servicio de producción sin tocarlo:
 
 ```bash
-./smoke-test.sh nginx-clang:1.31.9-r2 /etc/nginx/geoip/GeoLite2-Country.mmdb
+./smoke-test.sh nginx-clang:1.31.9-r3 /etc/nginx/geoip/GeoLite2-Country.mmdb
 ```
 
 | Comprobación | Qué ejercita |
@@ -222,7 +226,7 @@ Resultado de la revisión vigente: **15 de 15**.
 La imagen es autocontenida (trae su propia glibc), así que **no depende del sistema operativo del host**: la `1.31.6-r1` (construida sobre Debian 12) corría en un servidor Debian 13, y la `1.31.9-r2` (Debian 13) corre en dos servidores Debian 13. Ejecutar una imagen de Debian 13 en un host Debian 12 no se ha probado.
 
 ```bash
-ssh origen 'docker save nginx-clang:1.31.9-r2' | ssh destino 'docker load'
+ssh origen 'docker save nginx-clang:1.31.9-r3' | ssh destino 'docker load'
 ```
 
 También con un archivo (`docker save -o nginx.tar` / `docker load -i nginx.tar`) o un registro privado (GHCR). Tras cargarla, **verificar por contenido, no por ID**: el ID puede diferir según el almacén de imágenes de cada Docker; lo fiable es `nginx -V`, las etiquetas y el tamaño.
@@ -254,6 +258,17 @@ El proyecto de origen tiene otra imagen más antigua, `tools/nginx-template/`, *
 
 Este repositorio usa `nginx-clang` por tamaño, superficie de ataque y porque las reglas y la configuración se actualizan sin reconstruir la imagen.
 
+## 12. Módulo OpenTelemetry (`ngx_otel_module`)
+
+Desde `1.31.9-r3` la imagen trae el módulo oficial de nginx para trazas (`nginxinc/nginx-otel`, release v0.1.2, Apache-2.0): exporta por OTLP/gRPC y propaga W3C `traceparent`. Solo trazas: no hay métricas ni logs. Recorrido completo, cabeceras, muestreo y medidas en [trazabilidad](../trazabilidad.md).
+
+- **Compilación.** Se hace con las mismas fuentes y banderas de configure que el binario de nginx (la etapa `otel-module` usa su `objs/`). Sus dependencias (gRPC 1.49.4, protobuf, abseil, re2, OpenTelemetry C++ 1.11.0) son las que fija el CMake del módulo; la etapa `otel-grpc` las compila en caché propia. OpenSSL se compila **otra vez con hilos** solo para el módulo, porque gRPC es multihilo y nginx lleva OpenSSL sin hilos; los símbolos de esas bibliotecas quedan locales al `.so`, así que no interponen con el OpenSSL de nginx.
+- **Dependencias en tiempo de ejecución.** `ldd`-equivalente sobre el `.so`: `libc.so.6`, `libm.so.6`, `libgcc_s.so.1`, `libstdc++.so.6` y `libcares.so.2`. Los tres primeros ya estaban en la imagen; `libcares2` (Debian) se añade al sistema de archivos mínimo. El build falla si el `.so` necesita OpenSSL, zlib, PCRE2, gRPC, protobuf, abseil o re2 compartidos.
+- **Tamaño.** `ngx_otel_module.so` pesa 9,9 MB ya recortado (12,1 MB antes de `strip`). La imagen pasa de 31,7 MB a 46,0 MB.
+- **Activación.** No cambia nada mientras no se cargue el módulo y se incluya `deploy/vps/nginx/snippets/otel.conf` en el bloque `http`. `nginx -V` de `r3` es idéntico al de `r2`.
+- **Subsolicitudes.** Las subsolicitudes de `auth_request` (Anubis) **no crean spans propios**: se comprobó con un `auth_request` que llega al mismo upstream (una sola traza por petición cliente).
+- **Lo no verificado**: ModSecurity con reglas reales, Anubis real, y el HTTP/2 y TLS del Windows de build (ver [trazabilidad](../trazabilidad.md#qué-no-está-verificado)).
+
 ## 11. Limitaciones conocidas
 
 - Sin shell: la depuración se hace con `nginx -t`/`-V`, logs y montajes.
@@ -262,5 +277,6 @@ Este repositorio usa `nginx-clang` por tamaño, superficie de ataque y porque la
 - LLVM 23.1.6 y posteriores no publican la firma GPG que este build verifica: se usa la más reciente que sí la tiene (ver [16](16-mantenimiento-y-versionado-de-la-imagen.md)).
 - Reconstruir es responsabilidad propia: no hay actualización automática; planificar revisiones periódicas.
 - Los módulos no compilados (sección 4) hay que añadirlos a mano si una aplicación los necesita.
+- `ngx_otel_module` arrastra gRPC: es el componente más grande y más lento de compilar (sección 12). Si una aplicación no necesita trazas, el módulo se puede quitar sin tocar nada más (no se carga).
 
 Continuar con [07 · Configuración de Nginx](07-nginx-configuracion.md).

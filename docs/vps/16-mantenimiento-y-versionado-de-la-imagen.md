@@ -15,7 +15,7 @@ Cada imagen se etiqueta **`nginx-clang:<versión de nginx>-r<revisión>`**:
 | `<versión de nginx>` | La de nginx incluida (`1.31.9`) |
 | `r<N>` | **Revisión de la imagen**: sube cuando cambia algo (dependencias, banderas, módulos, Dockerfile) con la **misma** versión de nginx. Vuelve a `r1` con cada versión nueva de nginx |
 
-Ejemplos reales: `1.31.6-r1` (original) → `1.31.9-r1` → `1.31.9-r2` (vigente).
+Ejemplos reales: `1.31.6-r1` (original) → `1.31.9-r1` → `1.31.9-r2` → `1.31.9-r3` (vigente, añade `ngx_otel_module`).
 
 Reglas:
 
@@ -64,6 +64,7 @@ zlib         1.4      1.4      ok
 | **OpenSSL** | Última versión de la rama **LTS** (hoy 3.5.x). Ver "Por qué OpenSSL 3.5 y no una rama más nueva" |
 | **zlib, PCRE2, libxml2, Brotli, libmaxminddb** | Última versión estable. Una subida de versión **mayor o menor** se prueba con `smoke-test.sh` antes de adoptarla (zlib 1.4 incluye cambios incompatibles y correcciones de seguridad; se adoptó tras la prueba) |
 | **ModSecurity, ModSecurity-nginx, headers-more, geoip2, ngx_brotli** | Última release; ngx_brotli se fija por *commit* (no publica versiones) |
+| **ngx_otel_module** | Última etiqueta de `nginxinc/nginx-otel`. Al subirla, revisar también las versiones fijadas en su `CMakeLists.txt` (gRPC, SDK de OpenTelemetry): cambian con la etiqueta y se compilan en la etapa `otel-grpc` |
 | **LLVM/Clang** | Última versión **con firma GPG** publicada. Si una versión nueva no la trae, no se adopta hasta poder verificarla (ver sección 6) |
 | **CMake, Ninja, pkgconf** | Última estable (herramientas de build; no están en la imagen final) |
 | **Base Debian** | La versión estable vigente; la imagen final solo copia glibc, libstdc++ y libgcc de paquetes totalmente actualizados al construir |
@@ -278,5 +279,31 @@ Para una migración desde el modo Compose o una puesta en marcha, el script [`mi
 | `nginx -V` en el servidor | La versión de nginx y de OpenSSL esperadas, `built by clang` |
 | Línea base de sitios antes y después de desplegar | Idéntica |
 | `ls releases/` | Un archivo por revisión publicada |
+
+## 9. Compilar `ngx_otel_module`: incidencias y medidas
+
+Revisión `1.31.9-r3` (2026-11-28). Medido en un equipo de desarrollo con Docker Desktop (32 CPU lógicas, 64 GB de RAM asignables; el build usa `nproc` en cada paso).
+
+**Incidencias encontradas y su solución** (todas en la etapa `otel-grpc` u `otel-module`, sin tocar el resto de la imagen):
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `error: missing template argument list after a name prefixed by the template keyword` al compilar gRPC 1.49.4 | Clang 23 convierte en error por defecto ese diagnóstico, que el código de gRPC de esa versión incumple | `-Wno-missing-template-arg-list-after-template-kw -Wno-error` solo en `CFLAGS`/`CXXFLAGS` de las etapas `otel-*`; nginx conserva sus banderas |
+| `'ngx_config.h' file not found` en el módulo | El `configure` de `otel-grpc` se ejecuta sin nginx y deja `NGX_OTEL_NGINX_DIR` vacío en la caché de CMake | Pasar `-DNGX_OTEL_NGINX_DIR` explícito en `otel-module` |
+| `'pcre2.h' file not found` | Las cabeceras de nginx incluyen PCRE2 de `$DEPS` | Copiar `/opt/nginx-deps` de la etapa `pcre2` y exponer las cabeceras con `CPATH` (no cambia los flags de gRPC ya compilado) |
+| `Shared library: [libcares.so.2]` | `libc-ares-dev` de Debian resuelve c-ares como biblioteca compartida (`c-ares::cares`) | Se añade `libcares2` al sistema de archivos mínimo (con su registro dpkg). Forzar la estática obligaría a parchear el CMake de gRPC |
+| `dpkg-query: package 'libc-ares2' is not installed` | El paquete de runtime de Debian 13 se llama `libcares2` (`libc-ares2` solo es el nombre del desarrollo) | Corregido en `rootfs` |
+
+**Medidas** (build con la caché de LLVM y del toolchain):
+
+| Paso | Tiempo |
+|---|---|
+| Etapa `otel-grpc` (gRPC, protobuf, abseil, re2, SDK, OpenSSL con hilos) + resto del build, sin caché de esa etapa | **428 s** de pared (reconstrucción completa de las dependencias del módulo) |
+| Compilación del propio `ngx_otel_module.so` (`otel-module`) | pocos segundos: 12,1 MB antes de `strip`, 9,9 MB después |
+
+- Tamaño de la imagen: **`nginx-clang:1.31.9-r3` 46,0 MB** frente a `1.31.9-r2` 31,7 MB.
+- Uso de CPU máximo durante el build: no se midió con precisión; el build no tiene límite de CPU ni de memoria.
+
+Lo que hay que tener en cuenta al subir la versión de gRPC, OpenTelemetry o Clang: los errores de diagnóstico de Clang cambian entre versiones; si `otel-grpc` falla, empezar por la lista de arriba.
 
 ← Volver al [índice](README.md)

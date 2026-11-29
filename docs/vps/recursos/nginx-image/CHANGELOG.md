@@ -8,7 +8,32 @@ Cada entrada se compara con la inmediatamente anterior. Las más recientes van p
 
 ---
 
-## 1.31.9-r2 · 2026-11-21 · vigente (en producción en el servidor nuevo)
+## 1.31.9-r3 · 2026-11-28 · vigente (pendiente de despliegue)
+
+Archivo: [`Dockerfile`](Dockerfile) y [`releases/Dockerfile.1.31.9-r3`](releases/Dockerfile.1.31.9-r3). Cambios respecto de `1.31.9-r2`.
+
+**Funcionalidad nueva**
+- **ngx_otel_module 0.1.2** (OpenTelemetry, solo trazas, OTLP/gRPC), compilado como módulo dinámico `/usr/lib/nginx/modules/ngx_otel_module.so` contra las fuentes y `objs/` del mismo build de nginx (mismas banderas de configure). Fuente fijada por etiqueta y SHA-256 del archivo. Sus dependencias (gRPC 1.49.4, protobuf, abseil, re2, OpenTelemetry C++ 1.11.0) se descargan y compilan con su CMake en una etapa propia (`otel-grpc`), así que subir nginx no las recompila.
+- OpenSSL 3.5.9 se compila una segunda vez **con hilos** para el módulo (gRPC es multihilo); el de nginx sigue sin hilos y no cambia. Los símbolos de esas bibliotecas quedan locales al `.so` (`--exclude-libs,ALL`), así que no interponen con el OpenSSL de nginx.
+- Paquete `libcares2` (c-ares, runtime de gRPC) añadido al sistema de archivos mínimo, con su registro en `status.d`.
+
+**Sin cambios**
+- `nginx -V` es idéntico al de `1.31.9-r2` (mismos módulos, banderas, `--with-compat`, rutas), igual que el punto de entrada, el usuario y los módulos ya existentes.
+- Solo se añaden `ngx_otel_module.so`, `libcares` y su registro dpkg (comparación de sistemas de archivos del 28-11-2026).
+
+**Operación y medidas**
+- Imagen de **46,0 MB** (antes 31,7 MB): +14 MB, de los que 9,9 MB son el módulo (eliminado de símbolos y secciones sin uso) y 0,24 MB libcares.
+- Reconstrucción con la caché de capas de LLVM y del toolchain: **428 s** (la etapa de dependencias de gRPC/OpenTelemetry es la mayor). Compilaciones de prueba fallidas por el camino: ver [16, sección 9](../../16-mantenimiento-y-versionado-de-la-imagen.md).
+- Sobrecarga y uso de memoria del módulo: ver [trazabilidad](../../../trazabilidad.md).
+- La configuración de los sitios no cambia: la directiva nueva solo se activa si se carga el módulo con `load_module` y se incluye `snippets/otel.conf` (ver [trazabilidad](../../../trazabilidad.md)).
+
+**Probado**
+- `run.sh` de `deploy/vps/nginx/test` (vhosts de producción) pasa con `r2` y con `r3` (con los `load_module` de los módulos de la imagen en el `nginx.conf` de prueba, el mismo criterio que el host).
+- Extremo a extremo aislado (colector y Jaeger 2.20.0 de `deploy/compose/observability.yml`, servidor de eco, nginx con el snippet): propagación de `traceparent` y trazas en Jaeger verificadas; ver [trazabilidad](../../../trazabilidad.md).
+
+---
+
+## 1.31.9-r2 · 2026-11-21 · anterior (en producción en el servidor nuevo)
 
 Archivo: [`Dockerfile`](Dockerfile) y [`releases/Dockerfile.1.31.9-r2`](releases/Dockerfile.1.31.9-r2). Cambios respecto de `1.31.9-r1`.
 
