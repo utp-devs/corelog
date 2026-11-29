@@ -223,6 +223,10 @@ La API lee su configuración del entorno (y de un archivo `.env` si existe). `.e
 | `RUNTIMES` | vacío | Lista de runtimes separados por comas; tiene prioridad sobre `ROLE` | vacío |
 | `WORKER_HTTP_ADDR` | `:8081` | Escucha de salud (`/health`, `/ready`) de los procesos sin `http` | `:8081`, sin publicar |
 | `JOBS_ENABLED` | `true` | Activa las tareas en segundo plano (envío de correo, resumen, suscripciones, depuración). Con `false` no corre ninguna | `true` |
+| `TELEMETRY_ENABLED` | `false` | Activa las trazas y métricas de OpenTelemetry | `true` con la capa de observabilidad |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | vacío | Destino OTLP/HTTP (el colector) | `http://otel-collector:4318` |
+| `OTEL_SERVICE_NAME` | `corelog-core` | Nombre del servicio en las trazas | |
+| `OTEL_TRACES_SAMPLER_ARG` | `0.1` | Fracción de trazas que se guardan (0 a 1) | `1` mientras el tráfico sea bajo |
 | `ATTACHMENTS_DIR` | `data/attachments` | Carpeta de los archivos adjuntos | Volumen persistente incluido en el respaldo |
 | `IMPORTS_DIR` | `data/imports` | Carpeta de los CSV subidos para importar | Volumen persistente |
 | `AVATARS_DIR` | `data/avatars` | Carpeta de las fotos de perfil | Volumen persistente |
