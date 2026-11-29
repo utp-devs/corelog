@@ -19,7 +19,7 @@
   <img alt="Angular" src="https://img.shields.io/badge/Angular-21-DD0031?style=for-the-badge&logo=angular&logoColor=white">
   <img alt="PrimeNG" src="https://img.shields.io/badge/PrimeNG-21-007ec6?style=for-the-badge">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6.0.3-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=for-the-badge&logo=postgresql&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white">
   <img alt="Docker Compose" src="https://img.shields.io/badge/Docker_Compose-v2-2496ED?style=for-the-badge&logo=docker&logoColor=white">
   <img alt="nginx" src="https://img.shields.io/badge/nginx-1.30-009639?style=for-the-badge&logo=nginx&logoColor=white">
@@ -92,7 +92,7 @@ flowchart LR
     H --> U --> D
     U --> R
   end
-  DB[("PostgreSQL 17")]
+  DB[("PostgreSQL 18")]
   O["outbox, eventos y trabajos"]
   Web --> N -->|"/api/v1"| H
   R --> DB

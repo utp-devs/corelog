@@ -132,7 +132,7 @@ docker image ls                  # revisar etiquetas antiguas
 ```
 
 - Etiquetar las imágenes propias con el SHA del commit; `latest` solo como alias.
-- Para imágenes de terceros usar etiquetas de versión concretas (`postgres:17-alpine`), no `latest`, salvo que se asuma el riesgo de cambios no controlados.
+- Para imágenes de terceros usar etiquetas de versión concretas (`postgres:18-alpine`), no `latest`, salvo que se asuma el riesgo de cambios no controlados.
 - Escanear imágenes de forma periódica (`docker scout cves <imagen>` o `trivy image <imagen>`).
 
 ## 8. Verificación

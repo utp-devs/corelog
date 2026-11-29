@@ -114,7 +114,7 @@ Los puertos de los contenedores deben publicarse siempre en `127.0.0.1`: Docker 
 
 ## Backups y restauración
 
-Un cron diario respalda la configuración del servidor y un volcado de PostgreSQL (retención de 14 días). Para restaurar la base de datos:
+Un cron diario respalda la configuración del servidor y un volcado de PostgreSQL (retención de 14 días). La migración de PostgreSQL 17 a 18 y su rollback se describen en [docs/postgres-18.md](postgres-18.md). Para restaurar la base de datos:
 
 ```bash
 zcat corelog-db-<fecha>.sql.gz | docker exec -i corelog-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -306,7 +306,10 @@ Marca cada punto antes de abrir el servicio a usuarios reales.
 
 ## Observabilidad y borde opcionales
 
-Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/observability.yml` (Collector de OpenTelemetry, Prometheus, Grafana, Loki y Jaeger, solo en `127.0.0.1`) y `deploy/compose/edge.yml` (Caddy para un entorno de pruebas o una migración futura; no sustituye al nginx con WAF y Anubis de producción). Cómo arrancarlos, variables, alertas y consumo: [observabilidad.md](observabilidad.md).
+Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/observability.yml` (solo trazas: Collector de OpenTelemetry y Jaeger, publicados solo en `127.0.0.1`; Grafana, Prometheus y Loki no forman parte de este archivo) y `deploy/compose/edge.yml` (Caddy para un entorno de pruebas o una migración futura; no sustituye al nginx con WAF y Anubis de producción). Cómo arrancarlos, variables, alertas y consumo: [observabilidad.md](observabilidad.md).
+
+| Variable | Por defecto | Para qué sirve | Producción |
+|---|---|---|---|
 
 ## Pasarela de API opcional (Traefik)
 

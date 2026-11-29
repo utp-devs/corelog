@@ -3,15 +3,19 @@
 # Variables written as ${VAR:-default} are optional and fall back to the value shown.
 # Reference of every variable: docs/despliegue.md.
 services:
+  # PostgreSQL 18. The image keeps its data under /var/lib/postgresql/18/docker, so the volume is mounted at
+  # /var/lib/postgresql (not .../data as in PostgreSQL 17). The volume is new: the PostgreSQL 17 data stays in
+  # corelog_db_data (declared below) for the rollback. Do not deploy this file before the cutover: a new empty
+  # volume would start an empty database. Procedure: docs/postgres-18.md and deploy/vps/postgres-17-to-18.sh.
   db:
-    image: postgres:17-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:?define DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME:?define DB_NAME}
     volumes:
-      - corelog_db_data:/var/lib/postgresql/data
+      - corelog_pg18_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
       interval: 5s
@@ -143,6 +147,9 @@ services:
     # The image already defines its own HEALTHCHECK (GET /healthz).
 
 volumes:
+  corelog_pg18_data:
+  # PostgreSQL 17 data (rollback only, no service mounts it while the stack runs on PostgreSQL 18). Never delete it
+  # before the PostgreSQL 18 database has been verified in production.
   corelog_db_data:
   corelog_attachments:
   corelog_avatars:

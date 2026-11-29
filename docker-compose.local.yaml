@@ -1,6 +1,11 @@
 name: corelog-local
 
 services:
+  # Still PostgreSQL 17 on purpose: the data in corelog_local_db_data is PostgreSQL 17 data, and the PostgreSQL 18
+  # image would start an empty database on that volume. To move the local stack, first run
+  # `sh scripts/local-pg18-migrate.sh --yes` (copies the data into a new volume, leaves this one untouched), then
+  # set the image to postgres:18.7-alpine, mount corelog_local_pg18_db_data at /var/lib/postgresql and declare it below.
+  # Procedure: docs/postgres-18.md, section "Entorno local".
   db:
     image: postgres:17-alpine
     restart: unless-stopped
