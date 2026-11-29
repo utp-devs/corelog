@@ -1,5 +1,6 @@
-// Package telemetry sets up OpenTelemetry tracing and metrics over OTLP/HTTP and offers small helpers for the
-// HTTP layer and the background workers. Nothing is exported (and nothing is installed) unless it is enabled.
+// Package telemetry sets up OpenTelemetry tracing and, when opted in, metrics over OTLP/HTTP, and offers small
+// helpers for the HTTP layer and the background workers. Nothing is exported (and nothing is installed) unless it
+// is enabled. Traces are the default; metrics need TELEMETRY_METRICS_ENABLED=true (or OTEL_METRICS_EXPORTER=otlp).
 package telemetry
 
 import (
@@ -35,11 +36,14 @@ var Version = "dev"
 
 // Config is the runtime configuration of Setup.
 type Config struct {
-	Enabled     bool
-	Endpoint    string
-	ServiceName string
-	Version     string
-	Environment string
+	Enabled bool
+	// MetricsEnabled also exports metrics (runtime, database pool and HTTP instruments). When false only traces are
+	// exported and the meter provider is a no-op one.
+	MetricsEnabled bool
+	Endpoint       string
+	ServiceName    string
+	Version        string
+	Environment    string
 	// SampleRatio is the fraction of new traces recorded (0 to 1). Incoming sampled traces are always honored.
 	SampleRatio float64
 }
@@ -47,12 +51,13 @@ type Config struct {
 // FromConfig builds the runtime configuration from the loaded settings and the server environment name.
 func FromConfig(c config.TelemetryConfig, environment string) Config {
 	return Config{
-		Enabled:     c.Enabled,
-		Endpoint:    c.Endpoint,
-		ServiceName: c.ServiceName,
-		Version:     Version,
-		Environment: environment,
-		SampleRatio: c.SamplerRatio,
+		Enabled:        c.Enabled,
+		MetricsEnabled: c.MetricsOn(),
+		Endpoint:       c.Endpoint,
+		ServiceName:    c.ServiceName,
+		Version:        Version,
+		Environment:    environment,
+		SampleRatio:    c.SamplerRatio,
 	}
 }
 
@@ -60,6 +65,8 @@ func noopShutdown(context.Context) error { return nil }
 
 // Setup installs the global tracer provider, meter provider and W3C trace context propagator, and returns the
 // function that flushes and stops them. When cfg.Enabled is false it installs nothing and returns a no-op shutdown.
+// When cfg.MetricsEnabled is false it creates no metric exporter at all: the meter provider is a no-op one, so
+// Meter and Counter keep working and nothing is sent to the metrics endpoint.
 func Setup(ctx context.Context, cfg Config, log *slog.Logger) (func(context.Context) error, error) {
 	if !cfg.Enabled {
 		return noopShutdown, nil
@@ -69,14 +76,15 @@ func Setup(ctx context.Context, cfg Config, log *slog.Logger) (func(context.Cont
 	}
 	// WithEndpointURL uses the URL as given for every signal, so the signal paths are derived from the base URL.
 	base := strings.TrimRight(cfg.Endpoint, "/")
-	traceOpts := []otlptracehttp.Option{otlptracehttp.WithEndpointURL(base + "/v1/traces")}
-	metricOpts := []otlpmetrichttp.Option{otlpmetrichttp.WithEndpointURL(base + "/v1/metrics")}
 
-	traceExp, err := otlptracehttp.New(ctx, traceOpts...)
+	traceExp, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(base+"/v1/traces"))
 	if err != nil {
 		return nil, fmt.Errorf("telemetry: trace exporter: %w", err)
 	}
-	metricExp, err := otlpmetrichttp.New(ctx, metricOpts...)
+	if !cfg.MetricsEnabled {
+		return install(cfg, log, sdktrace.WithBatcher(traceExp), nil)
+	}
+	metricExp, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(base+"/v1/metrics"))
 	if err != nil {
 		_ = traceExp.Shutdown(ctx)
 		return nil, fmt.Errorf("telemetry: metric exporter: %w", err)
@@ -85,6 +93,7 @@ func Setup(ctx context.Context, cfg Config, log *slog.Logger) (func(context.Cont
 }
 
 // install builds the providers around the given span processor option and metric reader and makes them global.
+// A nil reader leaves metrics off: the meter provider is a no-op one and no runtime instrumentation is started.
 func install(cfg Config, log *slog.Logger, spanProc sdktrace.TracerProviderOption, reader sdkmetric.Reader) (func(context.Context) error, error) {
 	version := cfg.Version
 	if version == "" {
@@ -103,20 +112,30 @@ func install(cfg Config, log *slog.Logger, spanProc sdktrace.TracerProviderOptio
 		sdktrace.WithResource(res),
 		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(cfg.SampleRatio))),
 	)
-	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(reader))
+	var mp *sdkmetric.MeterProvider
+	var meters metric.MeterProvider = noop.NewMeterProvider()
+	if reader != nil {
+		mp = sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(reader))
+		meters = mp
+	}
 
 	otel.SetTracerProvider(tp)
-	otel.SetMeterProvider(mp)
+	otel.SetMeterProvider(meters)
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 	if log != nil {
 		otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { log.Warn("telemetry error", "error", err.Error()) }))
 	}
-	if err := runtime.Start(runtime.WithMeterProvider(mp)); err != nil {
-		_ = tp.Shutdown(context.Background())
-		_ = mp.Shutdown(context.Background())
-		return nil, fmt.Errorf("telemetry: runtime metrics: %w", err)
+	if mp != nil {
+		if err := runtime.Start(runtime.WithMeterProvider(mp)); err != nil {
+			_ = tp.Shutdown(context.Background())
+			_ = mp.Shutdown(context.Background())
+			return nil, fmt.Errorf("telemetry: runtime metrics: %w", err)
+		}
 	}
 	return func(ctx context.Context) error {
+		if mp == nil {
+			return tp.Shutdown(ctx)
+		}
 		return errors.Join(tp.Shutdown(ctx), mp.Shutdown(ctx))
 	}, nil
 }
