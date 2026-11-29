@@ -1,8 +1,8 @@
-# TRACING VARIANT of traefik.yml (keep both in sync: only the tracing and metrics.otlp blocks differ).
+# TRACING VARIANT of traefik.yml (keep both in sync: only the tracing block differs).
 # Traefik v3 static configuration (gateway AND service registry for a single node).
 #
 # Traefik reads ONE static source: this file wins over CLI flags and environment variables, which are then
-# ignored. Everything static therefore lives here. For traces and OTLP metrics use traefik-tracing.yml
+# ignored. Everything static therefore lives here. For traces use traefik-tracing.yml
 # instead (the same file plus a tracing block); select it with GATEWAY_STATIC_CONFIG.
 #
 # The public TLS edge is the nginx of the host (WAF, Anubis, rate limits). Traefik only listens on plain HTTP
@@ -79,13 +79,6 @@ metrics:
     addEntryPointsLabels: true
     addRoutersLabels: true
     addServicesLabels: true
-  otlp:
-    addEntryPointsLabels: true
-    addRoutersLabels: true
-    addServicesLabels: true
-    pushInterval: 30s
-    http:
-      endpoint: "http://otel-collector:4318/v1/metrics"
 
 providers:
   # Service registry: containers register themselves with labels. The Docker API is reached through a
@@ -112,7 +105,7 @@ serversTransport:
     responseHeaderTimeout: 60s
     idleConnTimeout: 90s
 
-# ---- Added by the tracing variant: OTLP/HTTP to the OpenTelemetry Collector (traces and metrics) ----
+# ---- Added by the tracing variant: OTLP/HTTP traces to the OpenTelemetry Collector ----
 # The Collector is reached on the project network (otel-collector:4318), never through the internet.
 tracing:
   serviceName: traefik
