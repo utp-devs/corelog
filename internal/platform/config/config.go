@@ -19,6 +19,14 @@ type Config struct {
 	Retention RetentionConfig
 	// Telemetry drives OpenTelemetry traces and metrics (off by default).
 	Telemetry TelemetryConfig
+	// Internal drives the internal command API (/internal). It is mounted only when a token is set.
+	Internal InternalConfig
+}
+
+// InternalConfig holds the secret of the internal command API used by the extracted services.
+type InternalConfig struct {
+	// Token (INTERNAL_API_TOKEN) authenticates the X-Internal-Token header. Empty leaves the group unmounted.
+	Token string `env:"INTERNAL_API_TOKEN"`
 }
 
 type ServerConfig struct {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -259,6 +260,12 @@ func buildApp(cfg *config.Config, db *sqlx.DB, log *slog.Logger, withRouter bool
 		integrations.register(r)
 		jobs.NewAdminHandler(db, cfg.Auth.JWTSecret).RegisterRoutes(r)
 	})
+	// The internal command API sits outside /api/v1 and is mounted only when INTERNAL_API_TOKEN is set.
+	linker, ok := projectModule.Service.(componentLinker)
+	if !ok {
+		return nil, errors.New("project service does not provide the component merge")
+	}
+	mountInternalAPI(router, cfg.Internal.Token, db, linker)
 	return &application{Router: router, integrations: integrations, stream: stream}, nil
 }
 
