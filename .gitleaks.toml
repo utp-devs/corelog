@@ -15,3 +15,8 @@ paths = [
   '''\.test\.tsx?$''',
   '''^(web|ui)/e2e/''',
 ]
+
+# A fake object-storage access key used by one config test in an early commit of the object storage work.
+[[allowlists]]
+description = "Fake access key in a config test fixture"
+regexes = ['''GK0123456789abcdef01234567''']
