@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -253,10 +252,16 @@ func (s *jwksServer) publish(t *testing.T, kids map[string]*ecdsa.PublicKey) {
 	t.Helper()
 	doc := jwksDocument{}
 	for kid, k := range kids {
+		// The uncompressed point is 0x04 || X || Y with 32 bytes each: it replaces the deprecated PublicKey.X and .Y.
+		ecdhKey, ecdhErr := k.ECDH()
+		if ecdhErr != nil {
+			t.Fatalf("ECDH: %v", ecdhErr)
+		}
+		point := ecdhKey.Bytes()
 		doc.Keys = append(doc.Keys, jwkEntry{
 			Kty: "EC", Crv: "P-256", Kid: kid, Use: "sig",
-			X: base64.RawURLEncoding.EncodeToString(padTo32(k.X)),
-			Y: base64.RawURLEncoding.EncodeToString(padTo32(k.Y)),
+			X: base64.RawURLEncoding.EncodeToString(point[1:33]),
+			Y: base64.RawURLEncoding.EncodeToString(point[33:65]),
 		})
 	}
 	body, err := json.Marshal(doc)
@@ -266,13 +271,6 @@ func (s *jwksServer) publish(t *testing.T, kids map[string]*ecdsa.PublicKey) {
 	s.mu.Lock()
 	s.body = body
 	s.mu.Unlock()
-}
-
-func padTo32(n *big.Int) []byte {
-	b := n.Bytes()
-	out := make([]byte, 32)
-	copy(out[32-len(b):], b)
-	return out
 }
 
 func TestJWKSRotationAndStaleness(t *testing.T) {
@@ -363,10 +361,16 @@ func jwksBodyFor(t *testing.T, kids map[string]*ecdsa.PublicKey) []byte {
 	t.Helper()
 	doc := jwksDocument{}
 	for kid, k := range kids {
+		// The uncompressed point is 0x04 || X || Y with 32 bytes each: it replaces the deprecated PublicKey.X and .Y.
+		ecdhKey, ecdhErr := k.ECDH()
+		if ecdhErr != nil {
+			t.Fatalf("ECDH: %v", ecdhErr)
+		}
+		point := ecdhKey.Bytes()
 		doc.Keys = append(doc.Keys, jwkEntry{
 			Kty: "EC", Crv: "P-256", Kid: kid, Use: "sig",
-			X: base64.RawURLEncoding.EncodeToString(padTo32(k.X)),
-			Y: base64.RawURLEncoding.EncodeToString(padTo32(k.Y)),
+			X: base64.RawURLEncoding.EncodeToString(point[1:33]),
+			Y: base64.RawURLEncoding.EncodeToString(point[33:65]),
 		})
 	}
 	body, err := json.Marshal(doc)
