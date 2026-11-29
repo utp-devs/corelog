@@ -128,3 +128,21 @@ func TestAdminHandlerServesOnlyHealthAndReady(t *testing.T) {
 		t.Errorf("/health while stopping = %d", c)
 	}
 }
+
+// Removing the event runtimes from RUNTIMES leaves only the others running in this process. The scheduler
+// (background jobs) and http stay, so the jobs that were not handed over keep running here.
+func TestRuntimesCanDropEventRuntimes(t *testing.T) {
+	sel, err := ResolveSelection("", "http,scheduler")
+	if err != nil || !slices.Equal(sel.Names, []string{RuntimeScheduler, RuntimeHTTP}) {
+		t.Fatalf("selection without the event runtimes = %v, %v", sel.Names, err)
+	}
+	for _, name := range []string{RuntimeAudit, RuntimeWebhooks, RuntimeNotificationsDispatch, RuntimeAutomation, RuntimeImports} {
+		if sel.Has(name) {
+			t.Errorf("runtime %s still selected", name)
+		}
+	}
+	t.Setenv("RUNTIMES", "scheduler")
+	if sel, err := WorkerSelectionFromEnv(); err != nil || !slices.Equal(sel.Names, []string{RuntimeScheduler}) {
+		t.Errorf("worker with the scheduler only = %v, %v", sel.Names, err)
+	}
+}
