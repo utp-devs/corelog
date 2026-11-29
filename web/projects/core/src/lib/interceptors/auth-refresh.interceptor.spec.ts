@@ -154,4 +154,57 @@ describe('auth refresh in the HTTP interceptor', () => {
     expect(body).toEqual({ ok: 'a' });
     backend.verify();
   });
+
+  it('keeps the session when the renewal fails with a server error', async () => {
+    const recorder = recordLocation();
+    const { http, backend, session } = setup(recorder);
+    session.startSession('token-1', 300);
+    let received: { status?: number } | undefined;
+    http.get('/api/v1/notes').subscribe({ error: (e: { status: number }) => (received = e) });
+    backend.expectOne('/api/v1/notes').flush(EXPIRED, { status: 401, statusText: 'Unauthorized' });
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 500, statusText: 'x' });
+    await settle();
+
+    expect(received?.status).toBe(401);
+    expect(session.token()).toBe('token-1');
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token-1');
+    expect(recorder.urls).toEqual([]);
+  });
+
+  it('does not renew during the backoff and renews again once it has passed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { http, backend, session } = setup();
+      session.startSession('token-1', 300);
+      http.get('/api/v1/a').subscribe({ error: () => undefined });
+      backend.expectOne('/api/v1/a').flush(EXPIRED, { status: 401, statusText: 'Unauthorized' });
+      backend
+        .expectOne('/api/v1/auth/refresh')
+        .flush({ error: { message: 'x', code: 'internal' } }, { status: 500, statusText: 'x' });
+      await settle();
+
+      let during: { status?: number } | undefined;
+      http.get('/api/v1/b').subscribe({ error: (e: { status: number }) => (during = e) });
+      backend.expectOne('/api/v1/b').flush(EXPIRED, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+      backend.expectNone('/api/v1/auth/refresh');
+      expect(during?.status).toBe(401);
+      expect(session.isAuthenticated()).toBe(true);
+
+      vi.setSystemTime(Date.now() + 1_100);
+      http.get('/api/v1/c').subscribe();
+      backend.expectOne('/api/v1/c').flush(EXPIRED, { status: 401, statusText: 'Unauthorized' });
+      backend
+        .expectOne('/api/v1/auth/refresh')
+        .flush({ data: { token: 'token-2', expires_in: 300, user: {} } });
+      await settle();
+      backend.expectOne('/api/v1/c').flush({ ok: true });
+      expect(session.token()).toBe('token-2');
+      backend.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -5,7 +5,12 @@ import { catchError, from, switchMap, throwError } from 'rxjs';
 import { API_URL } from '../config/api.config';
 import { SKIP_AUTH } from '../config/http-context';
 import { SessionService } from '../services/session.service';
-import { TokenRefreshService, isTokenExpiredError } from '../services/token-refresh.service';
+import {
+  TokenRefreshService,
+  isRenewalRefused,
+  isTokenExpiredError,
+  markRenewalUnavailable,
+} from '../services/token-refresh.service';
 
 /** Auth endpoints never trigger a renewal: a refresh that fails must not start another one. */
 const REFRESH_EXEMPT_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout'];
@@ -24,8 +29,9 @@ function withBearer(request: HttpRequest<unknown>, token: string): HttpRequest<u
  *
  * When a request fails because its access token expired, the token is renewed once (concurrent
  * requests share the renewal) and the request is retried once with the new token. If the renewal is
- * refused, the original 401 is passed on, so the error interceptor ends the session as it does for any
- * rejected token. Tokens without an expiry never reach that path.
+ * refused (401 auth.refresh_invalid), the original 401 is passed on and the error interceptor ends the session
+ * as it does for any rejected token. Any other renewal failure keeps the session. Tokens without an expiry never
+ * reach that path.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const baseUrl = inject(API_URL);
@@ -72,5 +78,12 @@ function renewedToken(
   if (current !== sentToken) {
     return Promise.resolve(current);
   }
-  return refresher.refresh().catch(() => Promise.reject(originalError));
+  return refresher.refresh().catch((refreshError: unknown) => {
+    // A refusal ends the session through the error interceptor. Any other failure keeps it: the original
+    // error is marked so that the request fails without ending the session, and the next request renews again.
+    if (!isRenewalRefused(refreshError)) {
+      markRenewalUnavailable(originalError);
+    }
+    return Promise.reject(originalError);
+  });
 }

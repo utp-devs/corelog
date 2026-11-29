@@ -11,6 +11,7 @@ import { SessionService } from '../services/session.service';
 import {
   TOKEN_RENEW_MARGIN_SECONDS,
   TokenRefreshService,
+  isRenewalRefused,
   isTokenExpiredError,
 } from '../services/token-refresh.service';
 import { ApiError } from '../models/api-error.model';
@@ -123,7 +124,21 @@ export class AuthStore {
       const expiresAt = this.session.expiresAt();
       const nearExpiry =
         expiresAt !== null && expiresAt - Date.now() <= TOKEN_RENEW_MARGIN_SECONDS * 1000;
-      await this.loadAccount(nearExpiry ? await this.refresher.refresh() : token);
+      let current = token;
+      if (nearExpiry) {
+        try {
+          current = await this.refresher.refresh();
+        } catch (error) {
+          if (!isRenewalRefused(error)) {
+            // Renewal unavailable: the stored session is kept and checked again on the next start.
+            this.status.set('idle');
+            this.sessionChecked.set(true);
+            return;
+          }
+          throw error;
+        }
+      }
+      await this.loadAccount(current);
       this.status.set('authenticated');
     } catch {
       this.session.clear();

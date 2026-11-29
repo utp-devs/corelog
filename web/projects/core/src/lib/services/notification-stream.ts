@@ -13,7 +13,7 @@ import { sessionIdOfToken } from '../utils/session-token';
 import { SseParser, type SseEvent } from '../utils/sse-parser';
 import { toNotification } from './api/notification-api.service';
 import { SessionService } from './session.service';
-import { TOKEN_EXPIRED_CODE, TokenRefreshService } from './token-refresh.service';
+import { TOKEN_EXPIRED_CODE, TokenRefreshService, isRenewalRefused } from './token-refresh.service';
 
 /** The `fetch` used to open the stream. Replaced in tests. */
 export const STREAM_FETCH = new InjectionToken<typeof fetch>('STREAM_FETCH', {
@@ -178,15 +178,11 @@ export class NotificationStream {
     void this.reader?.cancel().catch(() => undefined);
   }
 
-  /** A 401 caused by an expired token is answered by one renewal; the stream then reconnects. */
-  private async renewAfterExpiry(response: Response): Promise<boolean> {
+  /** Whether a 401 says the access token expired (a renewal can fix it). */
+  private async isExpiredResponse(response: Response): Promise<boolean> {
     try {
       const body = (await response.json()) as { error?: { code?: string } } | null;
-      if (body?.error?.code !== TOKEN_EXPIRED_CODE) {
-        return false;
-      }
-      await this.refresh.refresh();
-      return true;
+      return body?.error?.code === TOKEN_EXPIRED_CODE;
     } catch {
       return false;
     }
@@ -214,8 +210,16 @@ export class NotificationStream {
       signal: abort.signal,
     });
     if (response.status === 401) {
-      if (await this.renewAfterExpiry(response)) {
-        return 'retry';
+      if (await this.isExpiredResponse(response)) {
+        try {
+          await this.refresh.refresh();
+          return 'retry';
+        } catch (error) {
+          // Renewal unavailable: the stream retries after its backoff. Only a refusal ends the session.
+          if (!isRenewalRefused(error)) {
+            return 'retry';
+          }
+        }
       }
       this.stop();
       this.session.expire();

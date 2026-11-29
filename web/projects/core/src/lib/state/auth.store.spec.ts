@@ -338,4 +338,19 @@ describe('AuthStore', () => {
     http.expectNone('/api/v1/auth/refresh');
     expect(store.isAuthenticated()).toBe(true);
   });
+
+  it('keeps a stored session when its near-expiry renewal fails for another reason', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-viejo');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 10_000));
+    const store = TestBed.inject(AuthStore);
+    const pending = store.restoreSession();
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 503, statusText: 'x' });
+    await pending;
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token-viejo');
+    expect(store.isAuthenticated()).toBe(false);
+    expect(store.sessionChecked()).toBe(true);
+  });
 });

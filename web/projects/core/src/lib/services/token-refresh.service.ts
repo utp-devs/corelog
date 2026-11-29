@@ -11,16 +11,48 @@ import { asApiError } from '../utils/api-error';
 /** Error code of a 401 caused by an expired access token. A refresh can fix it. */
 export const TOKEN_EXPIRED_CODE = 'auth.token_expired';
 
+/** Error code of a 401 on the refresh endpoint: the refresh cookie is missing, expired or reused. Only this ends the session. */
+export const REFRESH_REFUSED_CODE = 'auth.refresh_invalid';
+
 /** The access token is renewed this many seconds before it expires. */
 export const TOKEN_RENEW_MARGIN_SECONDS = 60;
 
 /** Lower bound of the proactive delay, so a very short token cannot cause a renewal loop. */
 const MIN_RENEW_DELAY_MS = 5_000;
+/** Wait after the first failed renewal; it doubles with each further failure. */
+const RENEW_BACKOFF_BASE_MS = 1_000;
+/** The wait between renewal attempts never grows beyond this. */
+const RENEW_BACKOFF_MAX_MS = 30_000;
 
 /** Whether a failed request was rejected because its access token expired. */
 export function isTokenExpiredError(error: unknown): boolean {
   const apiError = asApiError(error);
   return apiError.status === 401 && apiError.code === TOKEN_EXPIRED_CODE;
+}
+
+/** Whether the server refused the renewal itself. Only then the session is over. */
+export function isRenewalRefused(error: unknown): boolean {
+  const apiError = asApiError(error);
+  return apiError.status === 401 && apiError.code === REFRESH_REFUSED_CODE;
+}
+
+/** Errors of requests whose renewal failed for another reason (network, 5xx, timeout): the session is kept. */
+const unavailableRenewals = new WeakSet<object>();
+
+/** Marks the error of a request that could not be retried because the renewal was unavailable. */
+export function markRenewalUnavailable(error: unknown): void {
+  if (typeof error === 'object' && error !== null) {
+    unavailableRenewals.add(error);
+  }
+}
+
+/** Whether the error was marked by markRenewalUnavailable. The error interceptor keeps the session for it. */
+export function isRenewalUnavailable(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && unavailableRenewals.has(error);
+}
+
+function renewBackoffMs(failures: number): number {
+  return Math.min(RENEW_BACKOFF_MAX_MS, RENEW_BACKOFF_BASE_MS * 2 ** (failures - 1));
 }
 
 /**
@@ -37,6 +69,10 @@ export class TokenRefreshService {
 
   private inFlight: Promise<string> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Consecutive renewals that failed without a refusal, and the earliest time of the next attempt. */
+  private failures = 0;
+  private retryAt = 0;
+  private lastFailure: unknown = null;
   private readonly renewedSubject = new Subject<string>();
 
   /** Emits the new access token after every successful renewal. */
@@ -47,10 +83,34 @@ export class TokenRefreshService {
    * refresh is refused (401 auth.refresh_invalid when the cookie is missing, expired or reused).
    */
   refresh(): Promise<string> {
-    this.inFlight ??= this.exchange().finally(() => {
+    this.inFlight ??= this.attempt().finally(() => {
       this.inFlight = null;
     });
     return this.inFlight;
+  }
+
+  /**
+   * One renewal, bounded by backoff: after a failure other than a refusal, attempts inside the backoff window
+   * fail at once with the same error, without a request. A refusal ends the backoff and the session.
+   */
+  private async attempt(): Promise<string> {
+    if (this.failures > 0 && Date.now() < this.retryAt) {
+      throw this.lastFailure;
+    }
+    try {
+      const token = await this.exchange();
+      this.failures = 0;
+      return token;
+    } catch (error) {
+      if (isRenewalRefused(error)) {
+        this.failures = 0;
+        throw error;
+      }
+      this.failures += 1;
+      this.lastFailure = error;
+      this.retryAt = Date.now() + renewBackoffMs(this.failures);
+      throw error;
+    }
   }
 
   /**
@@ -62,11 +122,14 @@ export class TokenRefreshService {
     if (expiresInSeconds === undefined || expiresInSeconds <= 0) {
       return;
     }
-    const armedFor = this.session.token();
     const delay = Math.max(
       MIN_RENEW_DELAY_MS,
       expiresInSeconds * 1000 - TOKEN_RENEW_MARGIN_SECONDS * 1000,
     );
+    this.arm(this.session.token(), delay);
+  }
+
+  private arm(armedFor: string | null, delay: number): void {
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.renewProactively(armedFor);
@@ -102,8 +165,13 @@ export class TokenRefreshService {
     try {
       await this.refresh();
     } catch (error) {
-      if (asApiError(error).status === 401) {
+      if (isRenewalRefused(error)) {
         this.session.expire();
+        return;
+      }
+      // Renewal unavailable: keep the session and try again after the backoff.
+      if (this.session.token() === armedFor) {
+        this.arm(armedFor, renewBackoffMs(this.failures));
       }
     }
   }

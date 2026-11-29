@@ -294,4 +294,23 @@ describe('NotificationStream', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
+
+  it('keeps the session and retries the stream when the renewal is unavailable', async () => {
+    const { stream, session, fetchFn } = setup([
+      new Response(JSON.stringify({ error: { message: 'x', code: 'auth.token_expired' } }), {
+        status: 401,
+      }),
+    ]);
+    const backend = TestBed.inject(HttpTestingController);
+    stream.start();
+    await flush();
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 500, statusText: 'x' });
+    await flush();
+    expect(session.token()).toBe(jwt(OWN_SESSION));
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
 });

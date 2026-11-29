@@ -111,4 +111,54 @@ describe('TokenRefreshService', () => {
       isTokenExpiredError({ status: 401, code: 'auth.unauthorized', message: 'x', details: [] }),
     ).toBe(false);
   });
+
+  it('keeps the session after a server error and backs off before the next attempt', async () => {
+    const { refresher, session, backend } = setup();
+    session.startSession('token-1', 300);
+    const first = refresher.refresh();
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 500, statusText: 'x' });
+    await expect(first).rejects.toMatchObject({ status: 500 });
+    expect(session.token()).toBe('token-1');
+
+    await expect(refresher.refresh()).rejects.toMatchObject({ status: 500 });
+    backend.expectNone('/api/v1/auth/refresh');
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    const second = refresher.refresh();
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: 'token-2', expires_in: 300, user: {} } });
+    await expect(second).resolves.toBe('token-2');
+    expect(session.token()).toBe('token-2');
+  });
+
+  it('treats a network failure as unavailable, not as a refusal', async () => {
+    const { refresher, session, backend } = setup();
+    session.startSession('token-1', 300);
+    const attempt = refresher.refresh();
+    backend.expectOne('/api/v1/auth/refresh').error(new ProgressEvent('error'));
+    await expect(attempt).rejects.toMatchObject({ status: 0 });
+    expect(session.isAuthenticated()).toBe(true);
+  });
+
+  it('retries a failed scheduled renewal and keeps the session', async () => {
+    const { refresher, session, backend } = setup();
+    session.startSession('token-1', 300);
+    refresher.schedule(300);
+    await vi.advanceTimersByTimeAsync(240_000);
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 503, statusText: 'x' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.isAuthenticated()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: 'token-2', expires_in: 300, user: {} } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.token()).toBe('token-2');
+  });
 });
