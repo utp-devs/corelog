@@ -226,7 +226,7 @@ func (r *CalendarRepository) Create(ctx context.Context, e *domain.Event) error 
 
 func mapEventError(err error, msg string) error {
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23503" {
+	if errors.As(err, &pg) && (pg.Code == "23503" || pg.Code == "23001") {
 		return apperror.WithCode(apperror.KindValidation, domain.CodeInvalidEvent, "evento no válido: una referencia no existe")
 	}
 	return internal(msg, err)

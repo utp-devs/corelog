@@ -19,6 +19,9 @@ import (
 
 const pgForeignKeyViolation = "23503"
 
+// pgRestrictViolation is raised instead of 23503 for ON DELETE RESTRICT foreign keys on PostgreSQL 18.
+const pgRestrictViolation = "23001"
+
 type IssueRepository struct {
 	db *sqlx.DB
 }
@@ -386,10 +389,10 @@ func (r *IssueRepository) updateAndWatchAssignee(ctx context.Context, t *domain.
 
 func isForeignKeyViolation(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == pgForeignKeyViolation
+	return errors.As(err, &pgErr) && (pgErr.Code == pgForeignKeyViolation || pgErr.Code == pgRestrictViolation)
 }
 
 func isForeignKeyViolationOn(err error, constraint string) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == pgForeignKeyViolation && pgErr.ConstraintName == constraint
+	return errors.As(err, &pgErr) && (pgErr.Code == pgForeignKeyViolation || pgErr.Code == pgRestrictViolation) && pgErr.ConstraintName == constraint
 }
