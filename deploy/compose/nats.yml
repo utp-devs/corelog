@@ -1,0 +1,31 @@
+# OPTIONAL NATS JetStream overlay. It is never applied automatically: add it with -f when the
+# eventbus driver is nats (EVENTBUS_DRIVER=nats). Variables written as ${VAR:-default} are optional.
+#
+#   Run from the repository root so the relative paths resolve (--project-directory .):
+#     docker compose --project-directory . -f deploy/compose/nats.yml up -d
+#   On top of the local stack:  docker compose --project-directory . -f docker-compose.local.yaml -f deploy/compose/nats.yml up -d
+#
+# Clients on the compose network connect to nats://nats:4222. No client port is published to the host.
+# The monitoring endpoint listens on 127.0.0.1 only (NATS_MONITOR_PORT, default 8222).
+# Reference: docs/eventos-y-cache.md. Rolling back: drop this file from the command.
+services:
+  nats:
+    # NATS Server 2.15.3 (Alpine image, JetStream enabled in deploy/nats/nats-server.conf).
+    image: nats:2.15.3-alpine
+    restart: unless-stopped
+    command: ["-c", "/etc/nats/nats-server.conf"]
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/nats/nats-server.conf:/etc/nats/nats-server.conf:ro
+      - nats_data:/data/jetstream
+    ports:
+      - "127.0.0.1:${NATS_MONITOR_PORT:-8222}:8222"
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  nats_data:

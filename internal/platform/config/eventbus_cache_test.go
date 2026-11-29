@@ -18,7 +18,7 @@ func TestEventBusConfigDefaultsAndValidation(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("default config invalid: %v", err)
 	}
-	cfg.Driver = "nats"
+	cfg.Driver = "kafka"
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("unknown driver accepted")
 	}
