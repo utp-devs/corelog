@@ -130,7 +130,8 @@ export class AuthStore {
           current = await this.refresher.refresh();
         } catch (error) {
           if (!isRenewalRefused(error)) {
-            // Renewal unavailable: the stored session is kept and checked again on the next start.
+            // Renewal unavailable: the stored session is kept and renewed again after the backoff.
+            this.refresher.resume(expiresAt);
             this.status.set('idle');
             this.sessionChecked.set(true);
             return;
@@ -139,6 +140,8 @@ export class AuthStore {
         }
       }
       await this.loadAccount(current);
+      // A full page load lost the in-memory renewal timer: re-arm it from the stored expiry.
+      this.refresher.resume(this.session.expiresAt());
       this.status.set('authenticated');
     } catch {
       this.session.clear();
