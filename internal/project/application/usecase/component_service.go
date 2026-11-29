@@ -92,21 +92,41 @@ func (s *ProjectService) DeleteComponent(ctx context.Context, actorID uuid.UUID,
 			return err
 		}
 		if moveTo != nil {
-			if *moveTo == componentID {
-				return domain.ErrComponentMoveTarget
-			}
-			if _, err := s.catalogRepo.FindComponent(ctx, projectID, *moveTo); err != nil {
-				if apperror.CodeOf(err) == domain.ErrComponentNotFound.Code {
-					return domain.ErrComponentMoveTarget
-				}
-				return err
-			}
-			if err := s.catalogRepo.MoveComponentIssues(ctx, componentID, *moveTo); err != nil {
+			if err := s.moveComponentIssues(ctx, projectID, componentID, *moveTo); err != nil {
 				return err
 			}
 		}
 		return s.catalogRepo.DeleteComponent(ctx, projectID, componentID)
 	})
+}
+
+// LinkComponentIssues links every issue of component fromID to component toID, the move step of
+// DeleteComponent without the deletion. It does not check a caller: the internal command API authenticates
+// with its token. Re-running it is a no-op.
+func (s *ProjectService) LinkComponentIssues(ctx context.Context, projectID, fromID, toID uuid.UUID) error {
+	if s.catalogRepo == nil {
+		return domain.ErrInvalidProject
+	}
+	return s.inTx(ctx, func(ctx context.Context) error {
+		if _, err := s.catalogRepo.FindComponent(ctx, projectID, fromID); err != nil {
+			return err
+		}
+		return s.moveComponentIssues(ctx, projectID, fromID, toID)
+	})
+}
+
+// moveComponentIssues validates the target of a component merge and links the issues of from to it.
+func (s *ProjectService) moveComponentIssues(ctx context.Context, projectID, from, to uuid.UUID) error {
+	if to == from {
+		return domain.ErrComponentMoveTarget
+	}
+	if _, err := s.catalogRepo.FindComponent(ctx, projectID, to); err != nil {
+		if apperror.CodeOf(err) == domain.ErrComponentNotFound.Code {
+			return domain.ErrComponentMoveTarget
+		}
+		return err
+	}
+	return s.catalogRepo.MoveComponentIssues(ctx, from, to)
 }
 
 // checkLead accepts a nil lead (no lead) and otherwise requires an active project membership.
