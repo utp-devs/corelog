@@ -6,10 +6,10 @@ Guía de la pasarela **opcional** de CoreLog para el VPS: Traefik v3 hace de pas
 | --- | --- |
 | `deploy/compose/gateway.yml` | Traefik, el proxy del socket de Docker, las etiquetas de `api` y `ui` y el servicio de ejemplo (`--profile sample`) |
 | `deploy/gateway/traefik.yml` | Configuración estática (puntos de entrada, proveedores, registro de acceso, métricas) |
-| `deploy/gateway/traefik-tracing.yml` | La misma más trazas y métricas OTLP hacia el Collector (se elige con `GATEWAY_STATIC_CONFIG`) |
+| `deploy/gateway/traefik-tracing.yml` | La misma más trazas OTLP hacia el Collector (se elige con `GATEWAY_STATIC_CONFIG`) |
 | `deploy/gateway/dynamic/` | Middlewares y transportes reutilizables (se recargan solos); marcador de `forward-auth-identity` |
 | `deploy/vps/nginx/` | Plantillas de los vhosts del nginx del host y su procedimiento de cambio |
-| `deploy/compose/observability.yml` | Collector, Prometheus, Grafana, Loki y **Jaeger** ([observabilidad.md](observabilidad.md)) |
+| `deploy/compose/observability.yml` | Solo el Collector y **Jaeger** (solo trazas) ([observabilidad.md](observabilidad.md)) |
 
 ## 1. Arquitectura
 
@@ -31,7 +31,7 @@ Traefik v3 (entrada "web" :8000)     enrutado por Host y prefijo de ruta, middle
 Operación (solo por túnel SSH, nunca por internet):
    127.0.0.1:18099  panel de Traefik, /metrics, /ping        127.0.0.1:16686  interfaz de Jaeger
 
-Telemetría:  Traefik y servicios ──OTLP/HTTP──► Collector ──► Jaeger (trazas), Prometheus (métricas), Loki (registros)
+Telemetría:  Traefik y servicios ──OTLP/HTTP (trazas)──► Collector ──► Jaeger
 Socket de Docker:  Traefik ──(red interna, solo GET)──► proxy del socket ──► /var/run/docker.sock
 ```
 
@@ -49,8 +49,8 @@ Desde `/opt/corelog` (o la raíz del repositorio), con `--project-directory .`:
 # Pasarela sola, junto a producción
 docker compose --project-directory . -f deploy/docker-compose.prod.yml -f deploy/compose/gateway.yml up -d
 
-# Con trazas y métricas hacia el Collector (la observabilidad debe estar en la misma pila)
-export GATEWAY_STATIC_CONFIG=traefik-tracing.yml GRAFANA_ADMIN_PASSWORD='...'
+# Con trazas hacia el Collector (la observabilidad debe estar en la misma pila)
+export GATEWAY_STATIC_CONFIG=traefik-tracing.yml
 docker compose --project-directory . -f deploy/docker-compose.prod.yml \
   -f deploy/compose/observability.yml -f deploy/compose/gateway.yml up -d
 
@@ -145,7 +145,7 @@ Hoy el DNS es solo DNS (sin proxy), y `X-Forwarded-For` es la IP real porque el 
 ## 5. Servicios síncronos y asíncronos
 
 - **Síncronos** (reciben peticiones de un cliente o de otro servicio): se registran con etiquetas y pasan por la pasarela.
-- **Asíncronos** (consumen colas, trabajos programados, bandeja de eventos): **no llevan router**. Solo exponen `/health` y `/metrics` en un puerto interno de la red del proyecto, que Prometheus (sondas blackbox) o el Collector leen; no se unen a `corelog_gateway` y no tienen etiquetas de Traefik. Así no hay forma de llamarlos desde fuera aunque se configure mal un vhost.
+- **Asíncronos** (consumen colas, trabajos programados, bandeja de eventos): **no llevan router**. Solo exponen `/health` y `/metrics` en un puerto interno de la red del proyecto; no hay sondas ni recolección de métricas en la capa mínima; no se unen a `corelog_gateway` y no tienen etiquetas de Traefik. Así no hay forma de llamarlos desde fuera aunque se configure mal un vhost.
 
 ## 6. Seguridad
 
@@ -155,7 +155,7 @@ Hoy el DNS es solo DNS (sin proxy), y `X-Forwarded-For` es la IP real porque el 
 - **Cabeceras reenviadas**: Traefik confía en `X-Forwarded-*` solo de `127.0.0.1` y `172.16.0.0/12` (el salto del nginx).
 - **Contenedores**: `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, Traefik como `65532`.
 - **Registro de acceso** en JSON, solo errores (400-599), reintentos y peticiones de más de 2 s (nginx ya registra todo); `Authorization`, `Cookie` y `Set-Cookie` se censuran.
-- **Trazas**: muestreo del 10 % (`sampleRate` en `traefik-tracing.yml`; súbelo a 1.0 un rato para depurar). La configuración estática de Traefik no admite variables de entorno si existe el archivo, por eso hay dos archivos: mantén sus diferencias limitadas a los bloques `tracing` y `metrics.otlp`.
+- **Trazas**: muestreo del 10 % (`sampleRate` en `traefik-tracing.yml`; súbelo a 1.0 un rato para depurar). La configuración estática de Traefik no admite variables de entorno si existe el archivo, por eso hay dos archivos: mantén sus diferencias limitadas al bloque `tracing`.
 
 ### Acceso al panel de Traefik y a Jaeger: solo por túnel SSH
 
@@ -201,7 +201,7 @@ La pasarela completa (Traefik y proxy del socket) ronda los 40 MiB; con Collecto
 
 ## 10. Versiones fijadas
 
-`traefik:v3.8.0`, `wollomatic/socket-proxy:1.14.0`, `jaegertracing/jaeger:2.20.0` (la 2.21 y posteriores eliminan la API v1 que usa el origen de datos Jaeger de Grafana), `traefik/whoami:v1.12.0`, `otel/opentelemetry-collector-contrib:0.166.0`.
+`traefik:v3.8.0`, `wollomatic/socket-proxy:1.14.0`, `jaegertracing/jaeger:2.20.0` (la 2.21 y posteriores eliminan la API v1 que usan los clientes antiguos de Jaeger), `traefik/whoami:v1.12.0`, `otel/opentelemetry-collector-contrib:0.166.0`.
 
 ## 11. Validación realizada
 
@@ -215,7 +215,7 @@ Prueba real y aislada (proyecto `gwtest`, red propia, puertos 18000, 18099, 1668
 - Cabeceras falsificadas (`X-Internal-User`, `X-Internal-Roles`, `X_Internal_User`, `X-Forwarded-User`) no llegan al servicio.
 - SSE: 7 eventos en 6 s con latencia de 0 a 3 ms por Traefik, por ambos anfitriones; un flujo siguió vivo 135 s (más que `readTimeout`) y a través de nginx llegó un evento por segundo.
 - Los puertos 18000, 18099, 16686 y 14318 solo escuchan en `127.0.0.1` (`docker port`, `netstat`; no responden por las IP de la máquina). El panel no se alcanza por la entrada web.
-- OTLP al Collector: la traza de prueba y las de Traefik aparecen en Jaeger (`/api/services`, `/api/traces`) y sobreviven a un reinicio de Jaeger; Prometheus ve las sondas `jaeger`, `loki`, `grafana`, `otel-collector`, `api` y `ui` en 1; el origen de datos Jaeger de Grafana responde "working"; las métricas `traefik_*` llegan a Prometheus.
+- OTLP al Collector: la traza de prueba y las de Traefik aparecen en Jaeger (`/api/services`, `/api/traces`) y sobreviven a un reinicio de Jaeger; (la capa mínima ya no tiene Prometheus ni Grafana; las métricas de Traefik se leen en `/metrics` del panel por túnel).
 - nginx: `nginx -t` correcto con `nginx:1.31.10-alpine` y certificados autofirmados; nginx real delante de Traefik: web, API y módulo responden 200, un URI de ataque (`/.env`) y un nombre reservado se cierran (444), la cabecera falsificada no llega y el flujo SSE llega un evento por segundo.
 
 No verificado: ModSecurity, GeoIP, `brotli` y `headers-more` reales, Anubis real, los snippets reales del servidor (solo la referencia de `docs/vps/`), el certificado comodín real, el comportamiento con el socket del VPS (grupo `docker` y `DOCKER_GID`; en la prueba se usó el grupo raíz de Docker Desktop) y ningún cambio se aplicó al VPS.

@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
@@ -42,11 +43,18 @@ func Telemetry(opts TelemetryOptions) func(http.Handler) http.Handler {
 		opts.Propagator = otel.GetTextMapPropagator()
 	}
 	tracer := opts.TracerProvider.Tracer(telemetry.InstrumentationName)
-	meter := opts.MeterProvider.Meter(telemetry.InstrumentationName)
-	duration, _ := meter.Float64Histogram("http.server.request.duration",
-		metric.WithUnit("s"), metric.WithDescription("Duration of the HTTP requests by route pattern, method and status class."))
-	inFlight, _ := meter.Int64UpDownCounter("http.server.active_requests",
-		metric.WithDescription("HTTP requests being served."))
+	// With metrics off (the no-op meter provider) the instruments are not created and the request path skips them,
+	// so no attribute sets are built per request. Spans are recorded either way.
+	_, metricsOff := opts.MeterProvider.(noop.MeterProvider)
+	var duration metric.Float64Histogram
+	var inFlight metric.Int64UpDownCounter
+	if !metricsOff {
+		meter := opts.MeterProvider.Meter(telemetry.InstrumentationName)
+		duration, _ = meter.Float64Histogram("http.server.request.duration",
+			metric.WithUnit("s"), metric.WithDescription("Duration of the HTTP requests by route pattern, method and status class."))
+		inFlight, _ = meter.Int64UpDownCounter("http.server.active_requests",
+			metric.WithDescription("HTTP requests being served."))
+	}
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -65,9 +73,11 @@ func Telemetry(opts TelemetryOptions) func(http.Handler) http.Handler {
 
 			ctx, span := tracer.Start(ctx, r.Method, trace.WithSpanKind(trace.SpanKindServer))
 			methodAttr := attribute.String("http.method", r.Method)
-			inFlight.Add(ctx, 1, metric.WithAttributes(methodAttr))
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			began := time.Now()
+			if !metricsOff {
+				inFlight.Add(ctx, 1, metric.WithAttributes(methodAttr))
+			}
 			defer func() {
 				route := routePattern(r)
 				if route == "" {
@@ -83,6 +93,9 @@ func Telemetry(opts TelemetryOptions) func(http.Handler) http.Handler {
 					span.SetStatus(codes.Error, http.StatusText(status))
 				}
 				span.End()
+				if metricsOff {
+					return
+				}
 				inFlight.Add(ctx, -1, metric.WithAttributes(methodAttr))
 				duration.Record(ctx, time.Since(began).Seconds(), metric.WithAttributes(methodAttr,
 					attribute.String("http.route", route), attribute.String("http.status_class", statusClass(status))))

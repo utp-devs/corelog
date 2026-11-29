@@ -72,7 +72,7 @@ func Run(sel Selection) error {
 			log.Warn("telemetry shutdown failed", "error", err)
 		}
 	}()
-	if cfg.Telemetry.Enabled {
+	if cfg.Telemetry.MetricsOn() {
 		if err := telemetry.RegisterDBStats(db); err != nil {
 			log.Warn("database pool metrics not registered", "error", err)
 		}
