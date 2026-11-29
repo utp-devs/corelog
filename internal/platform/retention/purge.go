@@ -15,6 +15,9 @@ import (
 // foreignKeyViolation is the SQLSTATE of a delete blocked by a referencing row.
 const foreignKeyViolation = "23503"
 
+// restrictViolation is the SQLSTATE PostgreSQL 18 raises for ON DELETE RESTRICT foreign keys.
+const restrictViolation = "23001"
+
 // Result counts what a purge run found and did.
 type Result struct {
 	// IssuesFound and ProjectsFound are the soft-deleted rows older than the retention.
@@ -100,7 +103,7 @@ func (p *Purger) deleteOne(ctx context.Context, query, id string, cutoff time.Ti
 	result, err := p.db.ExecContext(ctx, query, id, cutoff)
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		if errors.As(err, &pgErr) && (pgErr.Code == foreignKeyViolation || pgErr.Code == restrictViolation) {
 			return false, nil
 		}
 		return false, err

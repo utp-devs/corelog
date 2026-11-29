@@ -173,7 +173,7 @@ func (r *Repository) DeleteStatus(ctx context.Context, orgID, id uuid.UUID) erro
 	}
 	result, err := r.exec(ctx).ExecContext(ctx, `DELETE FROM statuses WHERE id = $1 AND organization_id = $2`, id, orgID)
 	if err != nil {
-		if isCode(err, "23503") {
+		if isCode(err, "23503") || isCode(err, "23001") {
 			return port.ErrStatusInUse
 		}
 		return apperror.Wrap(apperror.KindInternal, "failed to delete status", err)

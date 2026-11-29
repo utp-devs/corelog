@@ -417,5 +417,5 @@ func (l *Lifecycle) locked(ctx context.Context, key int64, fn func(ctx context.C
 
 func isForeignKeyViolation(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation
+	return errors.As(err, &pgErr) && (pgErr.Code == foreignKeyViolation || pgErr.Code == restrictViolation)
 }

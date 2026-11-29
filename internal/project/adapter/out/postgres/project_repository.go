@@ -178,10 +178,10 @@ func isUniqueConstraintViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-// isForeignKeyViolation reports SQLSTATE 23503.
+// isForeignKeyViolation reports SQLSTATE 23503, or 23001 (ON DELETE RESTRICT on PostgreSQL 18).
 func isForeignKeyViolation(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23503"
+	return errors.As(err, &pgErr) && (pgErr.Code == "23503" || pgErr.Code == "23001")
 }
 
 // FindByID returns a live (not deleted) project.
