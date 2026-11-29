@@ -70,6 +70,8 @@ type jobDeps struct {
 	// SessionDB is the handle of the advisory locks (see database.OpenSession). Nil means DB.
 	SessionDB *sqlx.DB
 	Log       *slog.Logger
+	// DisabledRules are the rules switched off with RETENTION_DISABLED_RULES (see jobRuleNames).
+	DisabledRules jobs.NameSet
 }
 
 // jobRegistrar adds jobs to the scheduler before it starts. Other modules register theirs from an init function
@@ -126,12 +128,16 @@ func registerNotificationJobs(s *jobs.Scheduler, d jobDeps) {
 	})
 
 	mustRegister(s, d.Log, "notification-cleanup", "daily at 03:30 UTC", func(ctx context.Context) error {
-		_, err := delivery.PurgeDeliveries(ctx, clk.Now().Add(-30*24*time.Hour))
-		if err != nil {
-			return err
-		}
-		_, err = jobs.PurgeRuns(ctx, d.DB, clk.Now().Add(-14*24*time.Hour))
-		return err
+		return jobs.RunRules(ctx, d.DisabledRules,
+			jobs.Rule{Name: "notification_deliveries", Run: func(ctx context.Context) error {
+				_, err := delivery.PurgeDeliveries(ctx, clk.Now().Add(-30*24*time.Hour))
+				return err
+			}},
+			jobs.Rule{Name: "scheduler_runs", Run: func(ctx context.Context) error {
+				_, err := jobs.PurgeRuns(ctx, d.DB, clk.Now().Add(-14*24*time.Hour))
+				return err
+			}},
+		)
 	})
 
 	registerRetentionJobs(s, d, clk)
@@ -149,7 +155,7 @@ func registerRetentionJobs(s *jobs.Scheduler, d jobDeps, clk clock.Clock) {
 	if attachmentsDir == "" {
 		attachmentsDir = filepath.Join("data", "attachments")
 	}
-	purger := retention.NewPurger(d.DB, clk, time.Duration(cfg.SoftDeletedDays)*day, cfg.DryRun)
+	purger := retention.NewPurger(d.DB, clk, time.Duration(cfg.SoftDeletedDays)*day, cfg.DryRun).WithDisabledRules(d.DisabledRules)
 	mustRegister(s, d.Log, "soft-delete-purge", "daily at 04:00 UTC", func(ctx context.Context) error {
 		res, err := purger.Run(ctx)
 		jobs.ReportResult(ctx, fmt.Sprintf("dry_run=%t issues_found=%d issues_purged=%d projects_found=%d projects_purged=%d blocked=%d",
@@ -166,6 +172,7 @@ func registerRetentionJobs(s *jobs.Scheduler, d jobDeps, clk clock.Clock) {
 		DryRun:                 cfg.DryRun,
 		AttachmentsDir:         attachmentsDir,
 		DeleteOrphans:          cfg.DeleteOrphans,
+		DisabledRules:          d.DisabledRules,
 	}).WithLockDB(d.SessionDB)
 	lifecycleJob := func(name string, run func(ctx context.Context) (retention.Report, error)) func(ctx context.Context) error {
 		return func(ctx context.Context) error {

@@ -134,18 +134,26 @@ func init() { registerJobs(registerSecurityJobs) }
 func registerSecurityJobs(s *jobs.Scheduler, d jobDeps) {
 	clk := clock.RealClock{}
 	module := audit.NewModule(auditpostgres.NewRepository(d.DB), nil, d.Cfg.Security.AuditRetentionDays, d.Cfg.Auth.JWTSecret, clk)
-	mustRegister(s, d.Log, "audit-retention", "every 24h", func(ctx context.Context) error { return module.RetentionJob(ctx) })
+	mustRegister(s, d.Log, "audit-retention", "every 24h", func(ctx context.Context) error {
+		return jobs.RunRules(ctx, d.DisabledRules, jobs.Rule{Name: "audit", Run: module.RetentionJob})
+	})
 	lockouts := userpostgres.NewLockoutRepository(d.DB)
 	resets, verifications := userpostgres.NewPasswordResetTokens(d.DB), userpostgres.NewEmailVerificationTokens(d.DB)
 	mustRegister(s, d.Log, "security-cleanup", "every 1h", func(ctx context.Context) error {
 		cutoff := clk.Now().Add(-24 * time.Hour)
-		if _, err := lockouts.PurgeStale(ctx, cutoff); err != nil {
-			return err
-		}
-		if _, err := resets.PurgeExpired(ctx, cutoff); err != nil {
-			return err
-		}
-		_, err := verifications.PurgeExpired(ctx, cutoff)
-		return err
+		return jobs.RunRules(ctx, d.DisabledRules,
+			jobs.Rule{Name: "auth_lockouts", Run: func(ctx context.Context) error {
+				_, err := lockouts.PurgeStale(ctx, cutoff)
+				return err
+			}},
+			jobs.Rule{Name: "password_reset_tokens", Run: func(ctx context.Context) error {
+				_, err := resets.PurgeExpired(ctx, cutoff)
+				return err
+			}},
+			jobs.Rule{Name: "email_verification_tokens", Run: func(ctx context.Context) error {
+				_, err := verifications.PurgeExpired(ctx, cutoff)
+				return err
+			}},
+		)
 	})
 }
