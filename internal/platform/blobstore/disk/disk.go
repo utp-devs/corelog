@@ -237,7 +237,7 @@ func (s *Store) Stat(ctx context.Context, key string) (blobstore.Info, error) {
 		}
 		return blobstore.Info{}, fmt.Errorf("disk: open: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	h, err := readHeader(f)
 	if err != nil {
 		return blobstore.Info{}, err

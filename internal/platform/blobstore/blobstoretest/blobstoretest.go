@@ -100,7 +100,7 @@ func read(t *testing.T, s blobstore.Store, key string) ([]byte, blobstore.Info) 
 	if err != nil {
 		t.Fatalf("Get(%q): %v", key, err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	data, err := io.ReadAll(rc)
 	if err != nil {
 		t.Fatalf("read %q: %v", key, err)
@@ -267,7 +267,7 @@ func largeStream20MB(t *testing.T, s blobstore.Store) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	h2 := sha256.New()
 	n, err := io.Copy(h2, rc)
 	if err != nil {
@@ -377,7 +377,7 @@ func presignGetOverHTTP(t *testing.T, s blobstore.Store) {
 	if err != nil {
 		t.Fatalf("GET presigned: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK || !bytes.Equal(body, data) {
 		t.Fatalf("presigned GET = %d %q", resp.StatusCode, body)
@@ -404,7 +404,7 @@ func presignPutOverHTTP(t *testing.T, s blobstore.Store) {
 	if err != nil {
 		t.Fatalf("PUT presigned: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		t.Fatalf("presigned PUT status %d", resp.StatusCode)
 	}

@@ -14,7 +14,7 @@ func validS3Blob() BlobConfig {
 		S3Endpoint:  "http://garage:3900",
 		S3Region:    "garage",
 		S3Bucket:    "corelog",
-		S3AccessKey: "GK0123456789abcdef01234567",
+		S3AccessKey: "test-access-key",
 		S3SecretKey: "secret-value-not-logged",
 		S3PathStyle: true,
 	}

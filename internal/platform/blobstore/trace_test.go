@@ -28,7 +28,7 @@ func newTracedStore(t *testing.T) (blobstore.Store, *tracetest.SpanRecorder) {
 func attrs(span sdktrace.ReadOnlySpan) map[string]string {
 	out := make(map[string]string)
 	for _, kv := range span.Attributes() {
-		out[string(kv.Key)] = kv.Value.Emit()
+		out[string(kv.Key)] = kv.Value.String()
 	}
 	return out
 }
@@ -66,8 +66,8 @@ func TestTracingNeverRecordsKeyOrURL(t *testing.T) {
 		}
 		for _, ev := range span.Events() {
 			for _, kv := range ev.Attributes {
-				if strings.Contains(kv.Value.Emit(), "tenant-42") {
-					t.Fatalf("span event leaks the key: %s", kv.Value.Emit())
+				if strings.Contains(kv.Value.String(), "tenant-42") {
+					t.Fatalf("span event leaks the key: %s", kv.Value.String())
 				}
 			}
 		}
@@ -100,7 +100,7 @@ func TestTracingPassesThroughResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 	data, _ := io.ReadAll(rc)
 	if string(data) != "hi" || info.Size != 2 {
 		t.Fatalf("content %q info %+v", data, info)
