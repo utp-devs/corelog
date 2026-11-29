@@ -2,7 +2,6 @@ package authtoken
 
 import (
 	"context"
-	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"encoding/base64"
@@ -10,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net"
 	"net/http"
 	"net/url"
@@ -73,7 +71,7 @@ func NewJWKSKeys(rawURL string) (*JWKSKeys, error) {
 	if u.User != nil {
 		return nil, errors.New("authtoken: JWKS URL must not carry user information")
 	}
-	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopbackHost(u.Hostname())) {
+	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopbackHost(u.Hostname())) {
 		return nil, errors.New("authtoken: JWKS URL must use https (http is allowed on loopback only)")
 	}
 	return &JWKSKeys{
@@ -228,8 +226,6 @@ func ecKeyFromJWK(e jwkEntry) (*ecdsa.PublicKey, error) {
 		return nil, errors.New("authtoken: invalid y coordinate")
 	}
 	point := append(append([]byte{4}, x...), y...)
-	if _, err := ecdh.P256().NewPublicKey(point); err != nil {
-		return nil, err
-	}
-	return &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}, nil
+	// ParseUncompressedPublicKey checks that the point lies on the curve.
+	return ecdsa.ParseUncompressedPublicKey(elliptic.P256(), point)
 }
