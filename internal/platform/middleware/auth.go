@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -44,9 +45,9 @@ func Authenticate(secret string) func(http.Handler) http.Handler {
 				return
 			}
 
-			claims, err := authtoken.Parse(secret, token)
+			claims, err := authtoken.ParseContext(r.Context(), secret, token)
 			if err != nil {
-				httpresponse.Error(w, apperror.New(apperror.KindUnauthorized, "not authenticated"))
+				httpresponse.Error(w, unauthenticatedError(err))
 				return
 			}
 
@@ -64,6 +65,15 @@ func Authenticate(secret string) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// unauthenticatedError answers a token that did not verify. An expired ES256 token carries the code
+// auth.token_expired so that the client can refresh it; every other failure keeps the plain message.
+func unauthenticatedError(err error) error {
+	if errors.Is(err, authtoken.ErrTokenExpired) {
+		return apperror.WithCode(apperror.KindUnauthorized, "auth.token_expired", "not authenticated")
+	}
+	return apperror.New(apperror.KindUnauthorized, "not authenticated")
 }
 
 func RequireRole(allowed ...string) func(http.Handler) http.Handler {

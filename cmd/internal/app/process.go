@@ -41,6 +41,9 @@ func Run(sel Selection) error {
 	if err := requireTwoFactorKey(cfg); err != nil {
 		return err
 	}
+	if err := configureAccessTokens(cfg.Auth); err != nil {
+		return err
+	}
 
 	log := logger.New(cfg.Server.Env).With("runtimes", strings.Join(sel.Names, ","))
 
