@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -16,6 +17,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
+	"github.com/jhonsferg/corelog/internal/platform/apperror"
 	"github.com/jhonsferg/corelog/internal/platform/authtoken"
 )
 
@@ -131,4 +133,74 @@ func mustHS256(t *testing.T, secret string, userID uuid.UUID) string {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+// TestAuthenticateES256SessionRow checks that an ES256 token whose jti is a session row is confirmed by the process
+// session validator, exactly like an HS256 login token, and that a revoked session is refused.
+func TestAuthenticateES256SessionRow(t *testing.T) {
+	key := mustKey(t)
+	const kid = "auth-session-test"
+	jwksBody := fmt.Sprintf(`{"keys":[{"kty":"EC","crv":"P-256","kid":%q,"use":"sig","x":%q,"y":%q}]}`,
+		kid, b64(key.X), b64(key.Y))
+	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(jwksBody))
+	}))
+	defer jwks.Close()
+	keys, err := authtoken.NewJWKSKeys(jwks.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, err := authtoken.NewAsymmetricVerifier(keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authtoken.SetAsymmetricVerifier(verifier)
+	userID := uuid.New()
+	activeSession := uuid.New()
+	revokedSession := uuid.New()
+	SetSessionValidator(func(_ context.Context, sid, uid uuid.UUID) error {
+		if sid == activeSession && uid == userID {
+			return nil
+		}
+		return apperror.New(apperror.KindUnauthorized, "session revoked")
+	})
+	t.Cleanup(func() {
+		authtoken.SetAsymmetricVerifier(nil)
+		SetSessionValidator(nil)
+	})
+
+	mint := func(sid uuid.UUID) string {
+		claims := authtoken.Claims{UserID: userID, Role: "member", RegisteredClaims: jwt.RegisteredClaims{
+			ID: sid.String(), ExpiresAt: jwt.NewNumericDate(time.Now().Add(5 * time.Minute)),
+		}}
+		tok := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
+		tok.Header["kid"] = kid
+		raw, err := tok.SignedString(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+
+	var gotSession uuid.UUID
+	handler := Authenticate("test-secret-at-least-32-chars-long")(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotSession, _ = SessionIDFromContext(r.Context())
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+mint(activeSession))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || gotSession != activeSession {
+		t.Fatalf("active session: status %d, session %v", rec.Code, gotSession)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+mint(revokedSession))
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked session: status %d, want 401", rec.Code)
+	}
 }
