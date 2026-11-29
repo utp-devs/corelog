@@ -154,6 +154,7 @@ Definir las dos a la vez impide arrancar. Sin ninguna, el comportamiento es el d
 - Cuando una petición responde `401 auth.token_expired`, se renueva el token una sola vez (las peticiones concurrentes esperan la misma renovación) y la petición se reintenta una vez con el token nuevo.
 - Si la renovación responde `401`, la sesión termina como en cualquier `401`: se borra el estado y se lleva a la pantalla de acceso conservando la URL de retorno.
 - Si el inicio de sesión devuelve `expires_in`, el token se renueva 60 segundos antes de caducar. La transmisión en vivo de notificaciones se reconecta con el token nuevo, sin esperas adicionales.
+- Un fallo transitorio de la renovación (red, error `5xx` o tiempo agotado) no cierra la sesión: la petición original falla, el estado se conserva y el siguiente intento vuelve a renovar con espera creciente (1 s, duplicando hasta 30 s). Solo `401 auth.refresh_invalid` termina la sesión.
 - Las peticiones a `/auth/login`, `/auth/refresh` y `/auth/logout` nunca disparan una renovación. Los tokens sin `expires_in` no se renuevan.
 
 **Orden de despliegue**
