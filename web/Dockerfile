@@ -27,6 +27,7 @@ ARG SECURITY_HEADERS=security-headers.conf
 # Tracing is off by default. To enable the OpenTelemetry module of nginx set OTEL_ENABLED=true (and, when needed,
 # OTEL_EXPORTER_OTLP_ENDPOINT_GRPC=host:port of the collector, default otel-collector:4317).
 ENV API_UPSTREAM=http://api:8080 \
+    NGINX_RESOLVER=127.0.0.11 \
     OTEL_ENABLED=false \
     OTEL_EXPORTER_OTLP_ENDPOINT_GRPC=otel-collector:4317 \
     OTEL_SERVICE_NAME=corelog-ui
