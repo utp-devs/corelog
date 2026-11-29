@@ -56,6 +56,8 @@ export class AccountSecurityApiService {
     return this.http.post<void>(`${this.baseUrl}/auth/logout`, null, {
       headers: { Authorization: `Bearer ${token}` },
       context: publicRequest(),
+      // The server clears the refresh cookie, which is only sent with credentials.
+      withCredentials: true,
     });
   }
 }

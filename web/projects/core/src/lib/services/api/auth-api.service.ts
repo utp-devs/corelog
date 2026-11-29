@@ -50,17 +50,21 @@ export interface AuthResponseDto {
   readonly token: string;
   readonly user: UserResponseDto;
   readonly pending_consents?: readonly PendingConsentDto[];
+  /** Access token lifetime in seconds. Absent while the server issues long-lived tokens. */
+  readonly expires_in?: number;
 }
 
 /** Maps a sign-in answer: the pending documents travel beside the user and are folded into it. */
 export function mapAuthSession(dto: AuthResponseDto): AuthSession {
   const user = mapUser(dto.user);
+  const expiry = dto.expires_in !== undefined ? { expiresIn: dto.expires_in } : {};
   return dto.pending_consents
     ? {
         token: dto.token,
         user: { ...user, pendingConsents: dto.pending_consents.map((c) => ({ ...c })) },
+        ...expiry,
       }
-    : { token: dto.token, user };
+    : { token: dto.token, user, ...expiry };
 }
 
 interface ChallengeDto {

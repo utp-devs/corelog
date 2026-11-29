@@ -1,18 +1,76 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 
 import { API_URL } from '../config/api.config';
 import { SKIP_AUTH } from '../config/http-context';
 import { SessionService } from '../services/session.service';
+import { TokenRefreshService, isTokenExpiredError } from '../services/token-refresh.service';
 
-/** Adds `Authorization: Bearer <token>` to API requests. Public requests are left untouched. */
+/** Auth endpoints never trigger a renewal: a refresh that fails must not start another one. */
+const REFRESH_EXEMPT_PATHS = ['/auth/login', '/auth/refresh', '/auth/logout'];
+
+function isRefreshExempt(url: string, baseUrl: string): boolean {
+  const path = url.slice(baseUrl.length).split('?')[0];
+  return REFRESH_EXEMPT_PATHS.includes(path);
+}
+
+function withBearer(request: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
+  return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+}
+
+/**
+ * Adds `Authorization: Bearer <token>` to API requests. Public requests are left untouched.
+ *
+ * When a request fails because its access token expired, the token is renewed once (concurrent
+ * requests share the renewal) and the request is retried once with the new token. If the renewal is
+ * refused, the original 401 is passed on, so the error interceptor ends the session as it does for any
+ * rejected token. Tokens without an expiry never reach that path.
+ */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  if (request.context.get(SKIP_AUTH) || !request.url.startsWith(inject(API_URL))) {
+  const baseUrl = inject(API_URL);
+  if (request.context.get(SKIP_AUTH) || !request.url.startsWith(baseUrl)) {
     return next(request);
   }
-  const token = inject(SessionService).token();
-  if (!token) {
+  const session = inject(SessionService);
+  const refresher = inject(TokenRefreshService);
+  const sentToken = session.token();
+  if (!sentToken) {
     return next(request);
   }
-  return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
+  const authenticated = withBearer(request, sentToken);
+  if (isRefreshExempt(request.url, baseUrl)) {
+    return next(authenticated);
+  }
+
+  return next(authenticated).pipe(
+    catchError((error: unknown) => {
+      if (!isTokenExpiredError(error)) {
+        return throwError(() => error);
+      }
+      return from(renewedToken(session, refresher, sentToken, error)).pipe(
+        switchMap((token) => next(withBearer(request, token))),
+      );
+    }),
+  );
 };
+
+/**
+ * The token to retry with: the current one when another request already renewed it, otherwise a fresh
+ * renewal. A refused renewal rejects with the original error.
+ */
+function renewedToken(
+  session: SessionService,
+  refresher: TokenRefreshService,
+  sentToken: string,
+  originalError: unknown,
+): Promise<string> {
+  const current = session.token();
+  if (current === null) {
+    return Promise.reject(originalError);
+  }
+  if (current !== sentToken) {
+    return Promise.resolve(current);
+  }
+  return refresher.refresh().catch(() => Promise.reject(originalError));
+}
