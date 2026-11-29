@@ -201,6 +201,69 @@ Notas de operación:
 - En local: `CORELOG_API_ROLE=http CORELOG_IMPORTS_DIR=/var/lib/corelog/imports docker compose -f docker-compose.local.yaml --profile split up -d` levanta la API sin tareas de fondo y el servicio `worker`. Sin el perfil `split` nada cambia.
 - Producción no cambia hasta que se actualice el compose de despliegue de forma deliberada: sin `ROLE` ni `RUNTIMES` el proceso sigue siendo `all`.
 
+## Traspaso de tareas a otro servicio
+
+Cuando una tarea de fondo pasa a un servicio nuevo, el monolito debe dejar de ejecutarla sin apagar las demás. Dos variables lo permiten, ambas vacías por defecto (si están vacías, nada cambia):
+
+| Variable | Qué desactiva | Formato |
+|---|---|---|
+| `SCHEDULER_DISABLED_JOBS` | Una o varias tareas del planificador (tabla de abajo) | Nombres separados por comas: `email-outbox,filter-subscriptions` |
+| `RETENTION_DISABLED_RULES` | Una o varias reglas dentro de una tarea de varias reglas | Nombres separados por comas: `sessions,audit` |
+
+Reglas de comportamiento:
+
+- Los nombres no distinguen mayúsculas ni espacios alrededor de la coma.
+- Una tarea desactivada no se registra ni se ejecuta. Al arrancar se escribe una línea en el log por cada una (`job disabled by SCHEDULER_DISABLED_JOBS`). Una regla desactivada no se ejecuta ni cuenta en el resultado de su tarea.
+- Un nombre que no corresponde a ninguna tarea o regla produce un aviso en el log al arrancar, para detectar erratas. No detiene el proceso.
+- Las tareas desactivadas no aparecen en `GET /admin/jobs`, porque ese listado sale de las tareas registradas. Su última fila conserva la fecha en que se ejecutaron por última vez.
+- Los candados de PostgreSQL de la depuración no cambian: `0x636c726574_01` (eliminados), `_02` (housekeeping) y `_03` (archivos huérfanos). Otro servicio puede reutilizar `_02`.
+- Las reglas `password_reset_tokens` y `email_verification_tokens` aparecen en dos tareas (`retention-housekeeping` y `security-cleanup`). Su nombre desactiva la limpieza en las dos, porque es el mismo dato.
+
+### Tareas del planificador
+
+| Tarea | Horario | Reglas (`RETENTION_DISABLED_RULES`) | Desactivar con |
+|---|---|---|---|
+| `email-outbox` | cada 10 s | - | `SCHEDULER_DISABLED_JOBS` |
+| `email-digest` | `EMAIL_DIGEST_SCHEDULE` (defecto diario 08:00 UTC) | - | `SCHEDULER_DISABLED_JOBS` |
+| `filter-subscriptions` | cada 1 min | - | `SCHEDULER_DISABLED_JOBS` |
+| `notification-cleanup` | diario 03:30 UTC | `notification_deliveries` (entregas de correo de más de 30 días), `scheduler_runs` (historial de tareas de más de 14 días) | `SCHEDULER_DISABLED_JOBS` o la regla |
+| `soft-delete-purge` | diario 04:00 UTC (requiere `PURGE_ENABLED=true`) | `soft_deleted_issues`, `soft_deleted_projects` | `SCHEDULER_DISABLED_JOBS` o la regla |
+| `retention-soft-deleted` | diario 04:15 UTC (requiere `PURGE_ENABLED=true`) | `soft_deleted_attachments` (filas y archivos), y `soft_deleted_<tabla>` para `issue_links`, `automation_rules`, `webhooks`, `api_tokens`, `saved_filters`, `filters`, `dashboards`, `custom_fields`, `labels`, `components`, `versions`, `sprints`, `boards`, `teams`, `issue_types`, `priorities`, `resolutions`, `notes` y `organizations` | `SCHEDULER_DISABLED_JOBS` o la regla |
+| `retention-housekeeping` | diario 04:30 UTC (requiere `PURGE_ENABLED=true`) | `login_fingerprints`, `password_reset_tokens`, `email_verification_tokens`, `sessions` (sesiones expiradas o revocadas), `invitations` (invitaciones revocadas o caducadas sin aceptar), `read_notifications` | `SCHEDULER_DISABLED_JOBS` o la regla |
+| `retention-orphan-files` | diario 04:45 UTC (requiere `PURGE_ENABLED=true`) | `orphan_files` | `SCHEDULER_DISABLED_JOBS` o la regla |
+| `audit-retention` | cada 24 h | `audit` | `SCHEDULER_DISABLED_JOBS` o la regla |
+| `security-cleanup` | cada 1 h | `auth_lockouts`, `password_reset_tokens`, `email_verification_tokens` | `SCHEDULER_DISABLED_JOBS` o la regla |
+
+Las tareas `soft-delete-purge` y `retention-*` solo existen con `PURGE_ENABLED=true`; con `false` no hay nada que desactivar.
+
+### Runtimes que dejan de ejecutarse con `RUNTIMES`
+
+Los runtimes de eventos se apagan quitándolos de `RUNTIMES`. Sirve con `ROLE=all` (el defecto): la lista debe contener el resto de runtimes. Por ejemplo, para dejar solo el planificador y la API:
+
+```
+RUNTIMES=http,scheduler
+```
+
+| Runtime a retirar | Qué deja de correr |
+|---|---|
+| `notifications-dispatch` | menciones y esquemas de notificación |
+| `audit` | consumidor de auditoría (la retención de auditoría es la regla `audit` del planificador) |
+| `webhooks` | captura de eventos y entrega de webhooks |
+| `automation` | motor de reglas y reglas programadas |
+| `imports` | importaciones CSV |
+
+Ojo: la entrega de webhooks, las reglas programadas de automatización y las importaciones viven dentro de su runtime, no en el planificador. `SCHEDULER_DISABLED_JOBS` no las desactiva; solo `RUNTIMES` lo hace.
+
+### Receta de traspaso
+
+1. Comprueba en el servicio nuevo que su tarea está preparada (mismo horario y, si hay, modo de prueba).
+2. En el monolito añade el nombre a `SCHEDULER_DISABLED_JOBS` o a `RETENTION_DISABLED_RULES`, o quita el runtime de `RUNTIMES`, y reinicia el proceso (`docker compose up -d` en el despliegue de producción, que ya pasa estas variables a la API).
+3. Confirma en el log del monolito la línea `job disabled by SCHEDULER_DISABLED_JOBS` (o el aviso de regla) y que no aparece una ejecución nueva de esa tarea en `scheduler_runs` en su siguiente horario.
+4. Habilita la tarea en el servicio nuevo y verifica su primera ejecución en su propio registro.
+5. Para volver atrás, quita el nombre de la variable (o devuelve el runtime a `RUNTIMES`) y reinicia. Las filas antiguas de `scheduler_runs` no se tocan.
+
+Si la tarea es diaria, desactiva aquí y habilita allí en el mismo día para que no quede un horario sin ejecutar. Las tareas de limpieza son idempotentes, así que un solapamiento breve es seguro.
+
 ## Variables de entorno de la API
 
 La API lee su configuración del entorno (y de un archivo `.env` si existe). `.env.example` contiene la lista completa con valores de desarrollo. Las tablas resumen cada variable, su valor por defecto, para qué sirve y qué valor usar en producción.
@@ -279,6 +342,8 @@ La API lee su configuración del entorno (y de un archivo `.env` si existe). `.e
 | `PURGE_NOTIFICATION_RETENTION_DAYS` | `180` | Días que se conservan las notificaciones antiguas | Según la política de privacidad |
 | `PURGE_FINGERPRINT_RETENTION_DAYS` | `90` | Días que se conservan las huellas de dispositivos de las sesiones | Según la política de privacidad |
 | `PURGE_DELETE_ORPHANS` | `false` | Borra archivos huérfanos de las carpetas de adjuntos | `false` hasta probar en modo de prueba |
+| `SCHEDULER_DISABLED_JOBS` | vacío | Tareas del planificador que no se registran en este proceso (traspaso a otro servicio, ver arriba) | vacío |
+| `RETENTION_DISABLED_RULES` | vacío | Reglas de depuración y limpieza que se omiten, sin afectar a las demás (ver arriba) | vacío |
 
 ### Herramienta de datos de ejemplo
 

@@ -45,6 +45,9 @@ type Scheduler struct {
 	leaderRetry time.Duration
 	leaderCheck time.Duration
 
+	disabled NameSet
+	matched  NameSet
+
 	mu      sync.Mutex
 	jobs    []job
 	started bool
@@ -72,6 +75,14 @@ func (s *Scheduler) WithClock(c clock.Clock) *Scheduler {
 // PgBouncer this handle must be the session-mode database. Jobs and their run records keep using the main handle.
 func (s *Scheduler) WithLeaderDB(db *sqlx.DB) *Scheduler {
 	s.leaderDB = db
+	return s
+}
+
+// WithDisabledJobs sets the jobs that are not registered: they never run and are not listed as registered. The
+// scheduler logs each one it skips and warns about names that match no registered job.
+func (s *Scheduler) WithDisabledJobs(names NameSet) *Scheduler {
+	s.disabled = names
+	s.matched = NameSet{}
 	return s
 }
 
@@ -122,6 +133,11 @@ func (s *Scheduler) add(name string, schedule Schedule, fn Func) {
 		s.logger.Warn("job registered after scheduler start; ignored", slog.String("job", name))
 		return
 	}
+	if s.disabled.Has(name) {
+		s.matched[name] = true
+		s.logger.Info("job disabled by SCHEDULER_DISABLED_JOBS; not registered", slog.String("job", name))
+		return
+	}
 	s.jobs = append(s.jobs, job{name: name, schedule: schedule, fn: fn})
 }
 
@@ -152,6 +168,11 @@ func (s *Scheduler) Start(ctx context.Context) {
 		return
 	}
 	s.started = true
+	for _, name := range s.disabled.Sorted() {
+		if !s.matched[name] {
+			s.logger.Warn("SCHEDULER_DISABLED_JOBS names a job that is not registered", slog.String("job", name))
+		}
+	}
 	runCtx, cancel := context.WithCancel(ctx)
 	s.cancel = cancel
 	s.wg.Add(1)

@@ -240,7 +240,7 @@ func TestPruneRemovesStaleBookkeepingRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int{"login_fingerprints": 1, "password_reset_tokens": 2, "user_sessions": 2, "organization_invitations": 2, "read_notifications": 1}
+	want := map[string]int{"login_fingerprints": 1, "password_reset_tokens": 2, "sessions": 2, "invitations": 2, "read_notifications": 1}
 	for name, n := range want {
 		if got := f.removed(rep, name); got != n {
 			t.Errorf("%s removed %d, want %d", name, got, n)
