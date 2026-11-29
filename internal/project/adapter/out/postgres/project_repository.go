@@ -121,29 +121,8 @@ func (r *ProjectRepository) CreateWithMembers(ctx context.Context, p *domain.Pro
 		}
 	}
 
-	defaultBoard, err := boarddomain.NewDefaultBoard(p.ID, boarddomain.Type(p.Type))
-	if err != nil {
+	if _, err := insertDefaultBoard(ctx, tx, projectID, string(p.Type)); err != nil {
 		return err
-	}
-	boardID, err := database.InsertReturningID(ctx, tx, `
-		INSERT INTO boards (project_id, name, type, config, is_default, created_at, updated_at)
-		VALUES (:project_id, :name, :type, CAST(:config AS jsonb), :is_default, :created_at, :updated_at)
-		RETURNING id`, boardRowArgs(defaultBoard))
-	if err != nil {
-		return apperror.Wrap(apperror.KindInternal, "failed to create default project board", err)
-	}
-	defaultBoard.ID = boardID
-
-	for i := range defaultBoard.Columns {
-		column := &defaultBoard.Columns[i]
-		column.BoardID = boardID
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO board_columns (board_id, name, status, position, wip_limit, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			column.BoardID, column.Name, column.Status, column.Position,
-			column.WIPLimit, column.CreatedAt, column.UpdatedAt); err != nil {
-			return apperror.Wrap(apperror.KindInternal, "failed to create default board column", err)
-		}
 	}
 
 	if r.workflows != nil {
@@ -166,6 +145,92 @@ func insertMember(ctx context.Context, tx sqlx.ExtContext, member port.Member) e
 			return domain.ErrUserNotFound
 		}
 		return apperror.Wrap(apperror.KindInternal, "failed to add project member", err)
+	}
+	return nil
+}
+
+// insertDefaultBoard creates the default board of a project and its columns inside tx. Project creation
+// and the internal default-board command both use it, so the rows are the same in either path.
+func insertDefaultBoard(ctx context.Context, tx sqlx.ExtContext, projectID uuid.UUID, projectType string) (uuid.UUID, error) {
+	defaultBoard, err := boarddomain.NewDefaultBoard(projectID, boarddomain.Type(projectType))
+	if err != nil {
+		return uuid.Nil, err
+	}
+	boardID, err := database.InsertReturningID(ctx, tx, `
+		INSERT INTO boards (project_id, name, type, config, is_default, created_at, updated_at)
+		VALUES (:project_id, :name, :type, CAST(:config AS jsonb), :is_default, :created_at, :updated_at)
+		RETURNING id`, boardRowArgs(defaultBoard))
+	if err != nil {
+		return uuid.Nil, apperror.Wrap(apperror.KindInternal, "failed to create default project board", err)
+	}
+	defaultBoard.ID = boardID
+
+	for i := range defaultBoard.Columns {
+		column := &defaultBoard.Columns[i]
+		column.BoardID = boardID
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO board_columns (board_id, name, status, position, wip_limit, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+			column.BoardID, column.Name, column.Status, column.Position,
+			column.WIPLimit, column.CreatedAt, column.UpdatedAt); err != nil {
+			return uuid.Nil, apperror.Wrap(apperror.KindInternal, "failed to create default board column", err)
+		}
+	}
+	return boardID, nil
+}
+
+// EnsureDefaultBoard returns the board of a live project and creates its default board when the project
+// has none. created reports whether this call created it. The project row is locked for the duration of
+// the enclosing transaction, so concurrent calls cannot create two default boards.
+func (r *ProjectRepository) EnsureDefaultBoard(ctx context.Context, projectID uuid.UUID) (boardID uuid.UUID, created bool, err error) {
+	exec := r.exec(ctx)
+	var projectType string
+	if err := sqlx.GetContext(ctx, exec, &projectType,
+		`SELECT type FROM projects WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, projectID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return uuid.Nil, false, domain.ErrProjectNotFound
+		}
+		return uuid.Nil, false, apperror.Wrap(apperror.KindInternal, "failed to lock project", err)
+	}
+
+	var existing uuid.UUID
+	err = sqlx.GetContext(ctx, exec, &existing, `
+		SELECT id FROM boards WHERE project_id = $1 ORDER BY is_default DESC, created_at, id LIMIT 1`, projectID)
+	switch {
+	case err == nil:
+		return existing, false, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return uuid.Nil, false, apperror.Wrap(apperror.KindInternal, "failed to read project boards", err)
+	}
+
+	boardID, err = insertDefaultBoard(ctx, exec, projectID, projectType)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return boardID, true, nil
+}
+
+// ProjectTemplate returns the template stored in the project row, or domain.ErrProjectNotFound.
+func (r *ProjectRepository) ProjectTemplate(ctx context.Context, projectID uuid.UUID) (string, error) {
+	var template string
+	if err := sqlx.GetContext(ctx, r.exec(ctx), &template,
+		`SELECT template FROM projects WHERE id = $1 AND deleted_at IS NULL`, projectID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", domain.ErrProjectNotFound
+		}
+		return "", apperror.Wrap(apperror.KindInternal, "failed to read project template", err)
+	}
+	return template, nil
+}
+
+// ProvisionProjectWorkflow runs the workflow provisioner of the repository inside the bound transaction
+// (the same call project creation makes). It is idempotent: a project that has a workflow keeps it.
+func (r *ProjectRepository) ProvisionProjectWorkflow(ctx context.Context, projectID uuid.UUID, template string) error {
+	if r.workflows == nil {
+		return apperror.New(apperror.KindInternal, "workflow provisioner is not configured")
+	}
+	if err := r.workflows.ProvisionWorkflow(ctx, r.exec(ctx), projectID, template); err != nil {
+		return apperror.Wrap(apperror.KindInternal, "failed to create default project workflow", err)
 	}
 	return nil
 }

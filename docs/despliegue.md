@@ -372,6 +372,28 @@ Marca cada punto antes de abrir el servicio a usuarios reales.
 - [ ] **Integraciones:** `WEBHOOK_ALLOW_PRIVATE` sin definir; los tokens de API tienen caducidad y el alcance mínimo.
 - [ ] **Observación:** revisa los registros de la API tras el despliegue (avisos como "APP_ENCRYPTION_KEY is not set" indican configuración pendiente) y comprueba que `GET /health` responde.
 
+## API interna de comandos (`/internal`)
+
+Los servicios que se extraen del monolito necesitan a veces comandos cuya lógica sigue en módulos del monolito. Para eso la API expone un grupo `/internal` en el mismo servidor HTTP, con estas reglas:
+
+- **Solo se monta con token.** Si `INTERNAL_API_TOKEN` está vacía o no existe, las rutas no se registran y responden 404.
+- **Autenticación.** Cada petición lleva la cabecera `X-Internal-Token` con el valor de la variable, comparado en tiempo constante. Sin cabecera o con un valor incorrecto responde 401.
+- **Sin proxy.** Una petición con cabecera `X-Forwarded-For` se rechaza con 403: el grupo nunca debe llegar a través de un proxy.
+- **Fuera de la pasarela.** Traefik solo enruta `/api`; nunca enrutes `/internal` hacia la API pública.
+- **Secreto.** Genera el valor con `openssl rand -hex 32`, guárdalo en `/opt/corelog/.env` y rótalo cambiando la variable y reiniciando la API.
+
+Comandos (todos usan el sobre `data` de la API y el sobre de error del monolito):
+
+| Método y ruta | Cuerpo | Efecto |
+|---|---|---|
+| `GET /internal/health` | — | Responde 204 mientras el grupo está montado. |
+| `POST /internal/projects/{projectID}/default-board` | — | Crea el tablero por defecto y sus columnas igual que la creación de proyecto. Si el proyecto ya tiene tablero no hace nada. Responde `board_id` y `created`. Idempotente. |
+| `POST /internal/projects/{projectID}/workflow` | `{"template": "..."}` | Aprovisiona el flujo de trabajo igual que la creación. La plantilla debe coincidir con la del proyecto (422 si no). Idempotente. |
+| `POST /internal/organizations/{orgID}/seed-defaults` | — | Siembra los catálogos por defecto de la organización (tipos de incidencia, prioridades y resoluciones) sin tocar filas existentes. Responde 404 si la organización no existe. Idempotente. |
+| `POST /internal/projects/{projectID}/components/{fromID}/move-issues` | `{"to_component_id": "..."}` | Enlaza las incidencias del componente origen con el destino, como el paso de fusión de componentes, sin eliminar el origen. Idempotente. |
+
+Cada comando se ejecuta en una sola transacción: si cualquier paso falla, no queda ninguna fila a medias. Los errores de validación (UUID inválido, cuerpo mal formado, campos desconocidos) responden 422.
+
 ## Observabilidad y borde opcionales
 
 Hay dos paquetes de Compose opcionales que no se aplican solos: `deploy/compose/observability.yml` (solo trazas: Collector de OpenTelemetry y Jaeger, publicados solo en `127.0.0.1`; Grafana, Prometheus y Loki no forman parte de este archivo) y `deploy/compose/edge.yml` (Caddy para un entorno de pruebas o una migración futura; no sustituye al nginx con WAF y Anubis de producción). Cómo arrancarlos, variables, alertas y consumo: [observabilidad.md](observabilidad.md).
