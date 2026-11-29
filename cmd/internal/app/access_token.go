@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/jhonsferg/corelog/internal/platform/authtoken"
 	"github.com/jhonsferg/corelog/internal/platform/config"
@@ -11,6 +12,13 @@ import (
 // neither JWT_JWKS_URL nor JWT_PUBLIC_KEYS_PEM set nothing is registered and every token is verified as HS256, as
 // before. Both variables at once are refused, so the source of truth is never ambiguous.
 func configureAccessTokens(cfg config.AuthConfig) error {
+	plainHosts, err := authtoken.ParsePlainHTTPHosts(cfg.JWTJWKSHTTPAllowedHosts)
+	if err != nil {
+		return err
+	}
+	if len(plainHosts) > 0 && cfg.JWTJWKSURL == "" {
+		return errors.New("config: JWT_JWKS_HTTP_ALLOWED_HOSTS is only used with JWT_JWKS_URL")
+	}
 	if cfg.JWTJWKSURL == "" && cfg.JWTPublicKeysPEM == "" {
 		authtoken.SetAsymmetricVerifier(nil)
 		return nil
@@ -21,9 +29,12 @@ func configureAccessTokens(cfg config.AuthConfig) error {
 
 	var keys authtoken.KeySource
 	if cfg.JWTJWKSURL != "" {
-		jwks, err := authtoken.NewJWKSKeys(cfg.JWTJWKSURL)
+		jwks, err := authtoken.NewJWKSKeys(cfg.JWTJWKSURL, plainHosts...)
 		if err != nil {
 			return err
+		}
+		if len(plainHosts) > 0 {
+			slog.Info("JWKS plain http allowed for configured hosts", "hosts", plainHosts)
 		}
 		keys = jwks
 	} else {

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"time"
 )
@@ -62,8 +63,9 @@ type jwksFlight struct {
 var _ KeySource = (*JWKSKeys)(nil)
 
 // NewJWKSKeys returns a key source for the key set at rawURL. The URL must be https, or http on a loopback
-// address. No request is sent until the first key is requested.
-func NewJWKSKeys(rawURL string) (*JWKSKeys, error) {
+// address or on one of plainHTTPHosts (exact, case-insensitive host names, see ParsePlainHTTPHosts). Redirects are
+// never followed. No request is sent until the first key is requested.
+func NewJWKSKeys(rawURL string, plainHTTPHosts ...string) (*JWKSKeys, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Host == "" {
 		return nil, errors.New("authtoken: JWKS URL must be an absolute URL")
@@ -71,8 +73,10 @@ func NewJWKSKeys(rawURL string) (*JWKSKeys, error) {
 	if u.User != nil {
 		return nil, errors.New("authtoken: JWKS URL must not carry user information")
 	}
-	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopbackHost(u.Hostname())) {
-		return nil, errors.New("authtoken: JWKS URL must use https (http is allowed on loopback only)")
+	host := strings.ToLower(u.Hostname())
+	plainAllowed := isLoopbackHost(host) || containsHost(plainHTTPHosts, host)
+	if u.Scheme != "https" && (u.Scheme != "http" || !plainAllowed) {
+		return nil, errors.New("authtoken: JWKS URL must use https (http is allowed on loopback or on JWT_JWKS_HTTP_ALLOWED_HOSTS only)")
 	}
 	return &JWKSKeys{
 		url: rawURL,
@@ -87,6 +91,38 @@ func NewJWKSKeys(rawURL string) (*JWKSKeys, error) {
 		waitBudget:   jwksWaitBudget,
 		now:          time.Now,
 	}, nil
+}
+
+// ParsePlainHTTPHosts reads the comma separated list of host names that may be reached over plain http. Entries are
+// exact host names, compared case-insensitively. Wildcards, paths, ports, user information and address ranges are
+// refused, so the list cannot widen by accident. An empty value means no host.
+func ParsePlainHTTPHosts(csv string) ([]string, error) {
+	if strings.TrimSpace(csv) == "" {
+		return nil, nil
+	}
+	var hosts []string
+	for _, raw := range strings.Split(csv, ",") {
+		host := strings.ToLower(strings.TrimSpace(raw))
+		if host == "" {
+			return nil, errors.New("authtoken: JWT_JWKS_HTTP_ALLOWED_HOSTS has an empty entry")
+		}
+		if strings.ContainsAny(host, "*/:@?#[] \t") || strings.Contains(host, "..") {
+			return nil, fmt.Errorf("authtoken: JWT_JWKS_HTTP_ALLOWED_HOSTS entry %q must be one exact host name", host)
+		}
+		if !containsHost(hosts, host) {
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts, nil
+}
+
+func containsHost(hosts []string, host string) bool {
+	for _, h := range hosts {
+		if strings.EqualFold(h, host) {
+			return true
+		}
+	}
+	return false
 }
 
 func isLoopbackHost(host string) bool {

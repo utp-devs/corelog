@@ -71,6 +71,9 @@ type AuthConfig struct {
 	// JWTPublicKeysPEM is a static list of PEM "PUBLIC KEY" blocks (P-256) for tests and bootstrap. Use either
 	// this or JWT_JWKS_URL.
 	JWTPublicKeysPEM string `env:"JWT_PUBLIC_KEYS_PEM"`
+	// JWTJWKSHTTPAllowedHosts lists the host names that JWT_JWKS_URL may use over plain http, for the internal
+	// network of a container platform. Exact names only; empty keeps the https-or-loopback rule.
+	JWTJWKSHTTPAllowedHosts string `env:"JWT_JWKS_HTTP_ALLOWED_HOSTS"`
 	// TwoFactorEncryptionKey is a base64 encoded 32 byte key for the stored TOTP secrets. When empty, a key is
 	// derived from JWTSecret in development; outside development the server refuses to start without it.
 	TwoFactorEncryptionKey string `env:"TWO_FACTOR_ENCRYPTION_KEY"`
