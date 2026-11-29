@@ -28,23 +28,37 @@ const (
 	jwksMaxStale = time.Hour
 	// jwksMaxBytes bounds the size of the key set document.
 	jwksMaxBytes = 64 << 10
+	// jwksFetchTimeout bounds one fetch of the key set.
+	jwksFetchTimeout = 5 * time.Second
+	// jwksWaitBudget bounds how long a request waits for a fetch before it uses the key set it has.
+	jwksWaitBudget = time.Second
 )
 
 // JWKSKeys resolves P-256 signing keys from a JWKS endpoint (RFC 7517). It caches the set for a TTL, refreshes
 // once when a token names an unknown kid (rotation) with a rate limit, and keeps the last good set for at most an
-// hour when the endpoint fails. It is safe for concurrent use; a refresh holds the lock, bounded by the HTTP timeout.
+// hour when the endpoint fails. The HTTP fetch never runs under the lock: one fetch is in flight at a time, and
+// callers that need it wait for it at most waitBudget, then use the key set they already have. A slow endpoint
+// therefore delays only the requests that need a new key, and only by that bound. It is safe for concurrent use.
 type JWKSKeys struct {
-	url        string
-	client     *http.Client
-	ttl        time.Duration
-	minRefresh time.Duration
-	maxStale   time.Duration
-	now        func() time.Time
+	url          string
+	client       *http.Client
+	ttl          time.Duration
+	minRefresh   time.Duration
+	maxStale     time.Duration
+	fetchTimeout time.Duration
+	waitBudget   time.Duration
+	now          func() time.Time
 
 	mu          sync.Mutex
 	keys        map[string]*ecdsa.PublicKey
 	fetchedAt   time.Time
 	attemptedAt time.Time
+	inflight    *jwksFlight
+}
+
+// jwksFlight is one fetch shared by every caller that needs the key set while it runs.
+type jwksFlight struct {
+	done chan struct{}
 }
 
 var _ KeySource = (*JWKSKeys)(nil)
@@ -65,13 +79,15 @@ func NewJWKSKeys(rawURL string) (*JWKSKeys, error) {
 	return &JWKSKeys{
 		url: rawURL,
 		client: &http.Client{
-			Timeout:       5 * time.Second,
+			Timeout:       jwksFetchTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		ttl:        jwksTTL,
-		minRefresh: jwksMinRefresh,
-		maxStale:   jwksMaxStale,
-		now:        time.Now,
+		ttl:          jwksTTL,
+		minRefresh:   jwksMinRefresh,
+		maxStale:     jwksMaxStale,
+		fetchTimeout: jwksFetchTimeout,
+		waitBudget:   jwksWaitBudget,
+		now:          time.Now,
 	}, nil
 }
 
@@ -85,33 +101,65 @@ func isLoopbackHost(host string) bool {
 
 // Key implements KeySource.
 func (j *JWKSKeys) Key(ctx context.Context, kid string) (*ecdsa.PublicKey, error) {
+	now := j.now()
+	j.mu.Lock()
+	_, known := j.keys[kid]
+	due := !known || now.Sub(j.fetchedAt) >= j.ttl
+	j.mu.Unlock()
+	if due {
+		j.refresh(ctx, now)
+	}
+
 	j.mu.Lock()
 	defer j.mu.Unlock()
-
-	now := j.now()
-	if _, known := j.keys[kid]; !known || now.Sub(j.fetchedAt) >= j.ttl {
-		j.refreshLocked(ctx, now)
-	}
 	key, ok := j.keys[kid]
-	if !ok || now.Sub(j.fetchedAt) > j.maxStale {
+	if !ok || j.now().Sub(j.fetchedAt) > j.maxStale {
 		return nil, ErrKeyNotFound
 	}
 	return key, nil
 }
 
-// refreshLocked fetches the key set unless an attempt happened less than minRefresh ago. A failed fetch keeps the
-// previous set.
-func (j *JWKSKeys) refreshLocked(ctx context.Context, now time.Time) {
-	if !j.attemptedAt.IsZero() && now.Sub(j.attemptedAt) < j.minRefresh {
-		return
+// refresh joins the fetch in flight, or starts one unless the last attempt is recent (rate limit). The caller then
+// waits for the flight at most waitBudget or until ctx ends. The lock is not held while the endpoint is called.
+func (j *JWKSKeys) refresh(ctx context.Context, now time.Time) {
+	j.mu.Lock()
+	fl := j.inflight
+	if fl == nil {
+		if !j.attemptedAt.IsZero() && now.Sub(j.attemptedAt) < j.minRefresh {
+			j.mu.Unlock()
+			return
+		}
+		j.attemptedAt = now
+		fl = &jwksFlight{done: make(chan struct{})}
+		j.inflight = fl
+		go j.run(fl, now)
 	}
-	j.attemptedAt = now
+	j.mu.Unlock()
+
+	wait := time.NewTimer(j.waitBudget)
+	defer wait.Stop()
+	select {
+	case <-fl.done:
+	case <-ctx.Done():
+	case <-wait.C:
+	}
+}
+
+// run performs the fetch for a flight. A failed fetch keeps the previous key set. The fetch outlives the request
+// that started it, so a caller that gives up does not cancel the refresh for the others.
+func (j *JWKSKeys) run(fl *jwksFlight, startedAt time.Time) {
+	ctx, cancel := context.WithTimeout(context.Background(), j.fetchTimeout)
+	defer cancel()
 	keys, err := j.fetch(ctx)
-	if err != nil {
-		return
+
+	j.mu.Lock()
+	if err == nil {
+		j.keys = keys
+		j.fetchedAt = startedAt
 	}
-	j.keys = keys
-	j.fetchedAt = now
+	j.inflight = nil
+	j.mu.Unlock()
+	close(fl.done)
 }
 
 type jwksDocument struct {

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -354,5 +355,100 @@ func TestNewJWKSKeysRejectsInsecureURL(t *testing.T) {
 	}
 	if _, err := NewJWKSKeys("http://127.0.0.1:9000/.well-known/jwks.json"); err != nil {
 		t.Fatalf("loopback http rejected: %v", err)
+	}
+}
+
+// jwksBodyFor encodes a key set document for the given kids.
+func jwksBodyFor(t *testing.T, kids map[string]*ecdsa.PublicKey) []byte {
+	t.Helper()
+	doc := jwksDocument{}
+	for kid, k := range kids {
+		doc.Keys = append(doc.Keys, jwkEntry{
+			Kty: "EC", Crv: "P-256", Kid: kid, Use: "sig",
+			X: base64.RawURLEncoding.EncodeToString(padTo32(k.X)),
+			Y: base64.RawURLEncoding.EncodeToString(padTo32(k.Y)),
+		})
+	}
+	body, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+// TestJWKSSlowEndpointIsBoundedAndSingleFlight holds the endpoint open: concurrent unknown-kid requests share one
+// fetch and return within the wait budget instead of queueing behind it.
+func TestJWKSSlowEndpointIsBoundedAndSingleFlight(t *testing.T) {
+	keyA := newP256Key(t)
+	body := jwksBodyFor(t, map[string]*ecdsa.PublicKey{"kid-a": &keyA.PublicKey})
+	release := make(chan struct{})
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		<-release
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	jwks, err := NewJWKSKeys(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwks.waitBudget = 100 * time.Millisecond
+
+	start := time.Now()
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := jwks.Key(context.Background(), "kid-a"); !errors.Is(err, ErrKeyNotFound) {
+				t.Errorf("err = %v, want ErrKeyNotFound while the fetch is pending", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("callers blocked for %v behind a slow endpoint", elapsed)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Fatalf("endpoint hit %d times, want one shared fetch", got)
+	}
+}
+
+// TestJWKSKnownKeyNotBlockedByRefresh: while a stale set is being refreshed from a slow endpoint, a known kid is
+// answered from the previous set within the wait budget.
+func TestJWKSKnownKeyNotBlockedByRefresh(t *testing.T) {
+	keyA := newP256Key(t)
+	body := jwksBodyFor(t, map[string]*ecdsa.PublicKey{"kid-a": &keyA.PublicKey})
+	release := make(chan struct{})
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if hits.Add(1) > 1 {
+			<-release
+		}
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	jwks, err := NewJWKSKeys(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwks.waitBudget = 100 * time.Millisecond
+	if _, err := jwks.Key(context.Background(), "kid-a"); err != nil {
+		t.Fatalf("initial fetch: %v", err)
+	}
+
+	// Ten minutes later the set is due for a refresh, which now blocks on the endpoint.
+	jwks.now = func() time.Time { return time.Now().Add(10 * time.Minute) }
+	start := time.Now()
+	if _, err := jwks.Key(context.Background(), "kid-a"); err != nil {
+		t.Fatalf("known key refused while refreshing: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("known key blocked for %v", elapsed)
 	}
 }
