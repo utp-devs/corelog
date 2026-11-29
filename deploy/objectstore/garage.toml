@@ -1,0 +1,21 @@
+# Garage v2 single-node configuration for CoreLog (optional object store layer, see deploy/compose/objectstore.yml).
+# Secrets are never written here: GARAGE_RPC_SECRET and GARAGE_ADMIN_TOKEN are read from the environment.
+# Reference: docs/almacenamiento-de-objetos.md
+
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+# One copy of every object: a single node has nothing to replicate to.
+replication_factor = 1
+
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_public_addr = "garage:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"
+# Path-style addressing only (http://garage:3900/<bucket>/<key>). CoreLog sets BLOB_S3_PATH_STYLE=true.
+
+[admin]
+api_bind_addr = "0.0.0.0:3903"
