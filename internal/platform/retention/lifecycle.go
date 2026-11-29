@@ -14,6 +14,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"github.com/jhonsferg/corelog/internal/platform/clock"
+	"github.com/jhonsferg/corelog/internal/platform/jobs"
 )
 
 // Advisory lock keys: one per job, so two API instances never run the same lifecycle job at the same time even
@@ -49,6 +50,8 @@ type Options struct {
 	AttachmentsDir string
 	// DeleteOrphans lets the orphan check delete the files it finds. Otherwise it only reports them.
 	DeleteOrphans bool
+	// DisabledRules names the rules that are skipped (RETENTION_DISABLED_RULES). The other rules still run.
+	DisabledRules jobs.NameSet
 	// BatchSize is the number of rows one delete statement removes. Zero means 500.
 	BatchSize int
 }
@@ -127,6 +130,19 @@ func (r Report) Summary() string {
 	return strings.Join(parts, " ")
 }
 
+// Names of the rules that RETENTION_DISABLED_RULES can switch off. The bookkeeping rules use the names of their
+// pruneRules entries (login_fingerprints, password_reset_tokens, email_verification_tokens, sessions, invitations,
+// read_notifications); the soft-deleted tables use soft_deleted_<table>. Purger and the notification and security
+// jobs use the same names for their own rules.
+const (
+	RuleSoftDeletedIssues      = "soft_deleted_issues"
+	RuleSoftDeletedProjects    = "soft_deleted_projects"
+	RuleSoftDeletedAttachments = "soft_deleted_attachments"
+	RuleOrphanFiles            = "orphan_files"
+)
+
+func softRuleName(table string) string { return "soft_deleted_" + table }
+
 // Lifecycle removes old data: logically deleted rows, stale bookkeeping rows and orphan attachment files.
 type Lifecycle struct {
 	db     *sqlx.DB
@@ -182,12 +198,17 @@ var softTables = []softTable{
 func (l *Lifecycle) PurgeSoftDeleted(ctx context.Context) (Report, error) {
 	return l.locked(ctx, lockSoftDeleted, func(ctx context.Context, rep *Report) error {
 		cutoff := l.clock.Now().Add(-l.opts.SoftDeletedAfter)
-		attachments, err := l.purgeAttachments(ctx, cutoff)
-		rep.Counts = append(rep.Counts, attachments...)
-		if err != nil {
-			return err
+		if !l.opts.DisabledRules.Has(RuleSoftDeletedAttachments) {
+			attachments, err := l.purgeAttachments(ctx, cutoff)
+			rep.Counts = append(rep.Counts, attachments...)
+			if err != nil {
+				return err
+			}
 		}
 		for _, table := range softTables {
+			if l.opts.DisabledRules.Has(softRuleName(table.name)) {
+				continue
+			}
 			count, err := l.purgeTable(ctx, table, cutoff)
 			rep.Counts = append(rep.Counts, count)
 			if err != nil {
@@ -291,9 +312,9 @@ var pruneRules = []pruneRule{
 	{"login_fingerprints", "login_fingerprints", `t.last_seen_at < $1`, func(o Options) time.Duration { return o.FingerprintsAfter }},
 	{"password_reset_tokens", "password_reset_tokens", `t.expires_at < $1 OR (t.used_at IS NOT NULL AND t.used_at < $1)`, func(Options) time.Duration { return tokenGrace }},
 	{"email_verification_tokens", "email_verification_tokens", `t.expires_at < $1 OR (t.used_at IS NOT NULL AND t.used_at < $1)`, func(Options) time.Duration { return tokenGrace }},
-	{"user_sessions", "user_sessions", `t.expires_at < $1 OR (t.revoked_at IS NOT NULL AND t.revoked_at < $1)`, func(Options) time.Duration { return sessionGrace }},
+	{"sessions", "user_sessions", `t.expires_at < $1 OR (t.revoked_at IS NOT NULL AND t.revoked_at < $1)`, func(Options) time.Duration { return sessionGrace }},
 	// Accepted invitations stay as history; revoked ones and ones that expired unanswered go away.
-	{"organization_invitations", "organization_invitations", `(t.revoked_at IS NOT NULL AND t.revoked_at < $1) OR (t.accepted_at IS NULL AND t.expires_at < $1)`, func(o Options) time.Duration { return o.SoftDeletedAfter }},
+	{"invitations", "organization_invitations", `(t.revoked_at IS NOT NULL AND t.revoked_at < $1) OR (t.accepted_at IS NULL AND t.expires_at < $1)`, func(o Options) time.Duration { return o.SoftDeletedAfter }},
 	{"read_notifications", "notifications", `t.read_at IS NOT NULL AND t.read_at < $1`, func(o Options) time.Duration { return o.ReadNotificationsAfter }},
 }
 
@@ -303,6 +324,9 @@ func (l *Lifecycle) Prune(ctx context.Context) (Report, error) {
 	return l.locked(ctx, lockHousekeep, func(ctx context.Context, rep *Report) error {
 		now := l.clock.Now()
 		for _, rule := range pruneRules {
+			if l.opts.DisabledRules.Has(rule.name) {
+				continue
+			}
 			cutoff := now.Add(-rule.age(l.opts))
 			count := Count{Name: rule.name}
 			where := `(` + rule.where + `)`
@@ -332,6 +356,9 @@ func (l *Lifecycle) Prune(ctx context.Context) (Report, error) {
 // CheckOrphanFiles finds the stored files that no attachment row points to and that are older than 24 hours. It
 // deletes them only when DeleteOrphans is set and the run is not a dry run. Files with other names are ignored.
 func (l *Lifecycle) CheckOrphanFiles(ctx context.Context) (Report, error) {
+	if l.opts.DisabledRules.Has(RuleOrphanFiles) {
+		return Report{DryRun: l.opts.DryRun}, nil
+	}
 	return l.locked(ctx, lockOrphans, func(ctx context.Context, rep *Report) error {
 		count := Count{Name: "orphan_files"}
 		defer func() { rep.Counts = append(rep.Counts, count) }()
@@ -418,4 +445,16 @@ func (l *Lifecycle) locked(ctx context.Context, key int64, fn func(ctx context.C
 func isForeignKeyViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && (pgErr.Code == foreignKeyViolation || pgErr.Code == restrictViolation)
+}
+
+// RuleNames lists every rule of this package, so that the configuration can warn about unknown names.
+func RuleNames() []string {
+	names := []string{RuleSoftDeletedIssues, RuleSoftDeletedProjects, RuleSoftDeletedAttachments, RuleOrphanFiles}
+	for _, table := range softTables {
+		names = append(names, softRuleName(table.name))
+	}
+	for _, rule := range pruneRules {
+		names = append(names, rule.name)
+	}
+	return names
 }
