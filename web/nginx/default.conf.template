@@ -22,6 +22,9 @@ server {
     # Security headers are added per static location below, never at server level: proxied /api/ and
     # event-stream responses keep the headers of the API untouched (the host nginx hides the duplicates).
 
+    # The API address is resolved at request time (Docker DNS), so recreating the api container never leaves a stale IP here.
+    resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+
     location = /healthz {
         access_log off;
         default_type text/plain;
@@ -30,7 +33,8 @@ server {
 
     # Live notifications: a long-lived event stream that must not be buffered, compressed or cut after 60 s.
     location = /api/v1/notifications/stream {
-        proxy_pass ${API_UPSTREAM};
+        set $api_upstream ${API_UPSTREAM};
+        proxy_pass $api_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Connection "";
@@ -45,7 +49,8 @@ server {
 
     # API gateway: every /api/ request goes to the backend (API_UPSTREAM, set per environment).
     location /api/ {
-        proxy_pass ${API_UPSTREAM};
+        set $api_upstream ${API_UPSTREAM};
+        proxy_pass $api_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

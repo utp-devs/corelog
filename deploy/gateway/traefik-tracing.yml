@@ -108,8 +108,12 @@ serversTransport:
 # ---- Added by the tracing variant: OTLP/HTTP traces to the OpenTelemetry Collector ----
 # The Collector is reached on the project network (otel-collector:4318), never through the internet.
 tracing:
-  serviceName: traefik
-  sampleRate: 0.1          # 10 % of the requests; raise to 1.0 temporarily to debug
+  serviceName: corelog-gateway
+  # Applies to requests WITHOUT a sampled traceparent (Traefik follows the parent decision: verified on v3.8.0,
+  # 40 of 40 requests with a sampled traceparent were traced at this rate). Raise it to 1.0 to debug.
+  sampleRate: 0.1
+  # The span carries entry_point, url.path, http.response.status_code and the client address; it has no
+  # router name attribute in v3.8.0 (checked on the exported spans).
   otlp:
     http:
       endpoint: "http://otel-collector:4318/v1/traces"

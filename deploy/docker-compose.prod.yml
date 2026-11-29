@@ -140,6 +140,8 @@ services:
     restart: unless-stopped
     environment:
       API_UPSTREAM: http://api:8080
+      # Server spans of the web tier (needs the observability layer; off by default).
+      OTEL_ENABLED: ${UI_OTEL_ENABLED:-false}
     depends_on:
       - api
     ports:
