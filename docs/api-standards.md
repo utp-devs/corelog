@@ -145,6 +145,7 @@ Una petición con token caducado responde `401` con código `auth.token_expired`
 Las rutas del monolito aceptan los tokens ES256 con una de estas variables de entorno, y siguen aceptando HS256 con `JWT_SECRET`:
 
 - `JWT_JWKS_URL`: URL del JWKS del servicio de autenticación (https, o http solo en loopback). Las claves se cachean 5 minutos, se recargan al encontrar un `kid` desconocido (como máximo cada 30 segundos) y se usan hasta 1 hora si el JWKS deja de responder.
+- `JWT_JWKS_HTTP_ALLOWED_HOSTS`: opcional. Nombres de host exactos (separados por comas) a los que `JWT_JWKS_URL` puede llegar por `http`, para la red interna de contenedores (por ejemplo `corelog-service-auth`). Sin valor, solo `https` o loopback. Las demás comprobaciones siguen igual: sin credenciales en la URL, sin redirecciones (nunca se siguen), tamaño máximo del documento y tiempos de espera.
 - `JWT_PUBLIC_KEYS_PEM`: lista fija de claves públicas P-256 en PEM, para pruebas o arranque. El `kid` de cada clave es el SHA-256 hexadecimal de su DER.
 
 Definir las dos a la vez impide arrancar. Sin ninguna, el comportamiento es el de siempre. El algoritmo se fija por la clave: un token HS256 nunca se verifica con la clave pública, y `alg: none` se rechaza. Se admiten 30 segundos de desfase en `exp`.
