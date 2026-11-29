@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
@@ -13,6 +14,7 @@ import {
   STREAM_RANDOM,
 } from './notification-stream';
 import { SessionService } from './session.service';
+import { TokenRefreshService } from './token-refresh.service';
 
 const OWN_SESSION = 'own-session';
 
@@ -256,5 +258,59 @@ describe('NotificationStream', () => {
     await flush();
     expect(stream.securityAlert()).toBeNull();
     expect(store.unreadCount()).toBe(0);
+  });
+
+  it('renews an expired token once and reconnects with the new one', async () => {
+    const { stream, calls, fetchFn, session } = setup([
+      new Response(JSON.stringify({ error: { message: 'expirado', code: 'auth.token_expired' } }), {
+        status: 401,
+      }),
+    ]);
+    const backend = TestBed.inject(HttpTestingController);
+    stream.start();
+    await flush();
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: jwt('fresh'), expires_in: 300, user: {} } });
+    await flush();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(calls[1].headers['Authorization']).toBe(`Bearer ${jwt('fresh')}`);
+    expect(session.token()).toBe(jwt('fresh'));
+  });
+
+  it('reconnects at once when the token is renewed while the stream is open', async () => {
+    const { stream, calls, fetchFn } = setup();
+    const backend = TestBed.inject(HttpTestingController);
+    stream.start();
+    await flush();
+    void TestBed.inject(TokenRefreshService).refresh();
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: jwt('fresh'), expires_in: 300, user: {} } });
+    await flush();
+    expect(calls[0].stream).toBeDefined();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(calls[1].headers['Authorization']).toBe(`Bearer ${jwt('fresh')}`);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the session and retries the stream when the renewal is unavailable', async () => {
+    const { stream, session, fetchFn } = setup([
+      new Response(JSON.stringify({ error: { message: 'x', code: 'auth.token_expired' } }), {
+        status: 401,
+      }),
+    ]);
+    const backend = TestBed.inject(HttpTestingController);
+    stream.start();
+    await flush();
+    backend
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 500, statusText: 'x' });
+    await flush();
+    expect(session.token()).toBe(jwt(OWN_SESSION));
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 });

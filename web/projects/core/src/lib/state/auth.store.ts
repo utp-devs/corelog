@@ -8,6 +8,12 @@ import { AuthApiService } from '../services/api/auth-api.service';
 import { TwoFactorApiService } from '../services/api/two-factor-api.service';
 import { isTwoFactorChallenge, type TwoFactorLoginPayload } from '../models/two-factor.model';
 import { SessionService } from '../services/session.service';
+import {
+  TOKEN_RENEW_MARGIN_SECONDS,
+  TokenRefreshService,
+  isRenewalRefused,
+  isTokenExpiredError,
+} from '../services/token-refresh.service';
 import { ApiError } from '../models/api-error.model';
 import { asApiError } from '../utils/api-error';
 import { AsyncState } from './async-state';
@@ -26,6 +32,7 @@ export class AuthStore {
   private readonly accountSecurity = inject(AccountSecurityApiService);
   private readonly session = inject(SessionService);
   private readonly twoFactor = inject(TwoFactorApiService);
+  private readonly refresher = inject(TokenRefreshService);
 
   private readonly account = new AsyncState<User>();
 
@@ -101,7 +108,10 @@ export class AuthStore {
     }
   }
 
-  /** Checks the stored token against GET /users/me. An invalid token is discarded silently. */
+  /**
+   * Checks the stored token against GET /users/me. A token that is about to expire, or that expired while
+   * the page was closed, is renewed first. An invalid token is discarded silently.
+   */
   async restoreSession(): Promise<void> {
     const token = this.session.token();
     if (!token) {
@@ -111,7 +121,24 @@ export class AuthStore {
     }
     this.status.set('loading');
     try {
-      await firstValueFrom(this.account.track(this.api.me(token)));
+      const expiresAt = this.session.expiresAt();
+      const nearExpiry =
+        expiresAt !== null && expiresAt - Date.now() <= TOKEN_RENEW_MARGIN_SECONDS * 1000;
+      let current = token;
+      if (nearExpiry) {
+        try {
+          current = await this.refresher.refresh();
+        } catch (error) {
+          if (!isRenewalRefused(error)) {
+            // Renewal unavailable: the stored session is kept and checked again on the next start.
+            this.status.set('idle');
+            this.sessionChecked.set(true);
+            return;
+          }
+          throw error;
+        }
+      }
+      await this.loadAccount(current);
       this.status.set('authenticated');
     } catch {
       this.session.clear();
@@ -150,15 +177,30 @@ export class AuthStore {
 
   /** Clears the account and the status. Runs on logout and whenever the session ends. */
   reset(): void {
+    this.refresher.cancel();
     this.twoFactorChallenge.set(null);
     this.account.reset();
     this.status.set('idle');
     this.error.set(null);
   }
 
+  /** Loads the account with the token. A token that expired in the meantime is renewed once and retried. */
+  private async loadAccount(token: string): Promise<void> {
+    try {
+      await firstValueFrom(this.account.track(this.api.me(token)));
+    } catch (error) {
+      if (!isTokenExpiredError(error)) {
+        throw error;
+      }
+      const renewed = await this.refresher.refresh();
+      await firstValueFrom(this.account.track(this.api.me(renewed)));
+    }
+  }
+
   private open(session: AuthSession): void {
     this.twoFactorChallenge.set(null);
-    this.session.startSession(session.token);
+    this.session.startSession(session.token, session.expiresIn);
+    this.refresher.schedule(session.expiresIn);
     this.account.set(session.user);
     this.status.set('authenticated');
     this.sessionChecked.set(true);

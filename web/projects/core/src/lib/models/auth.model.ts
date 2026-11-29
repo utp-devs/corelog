@@ -22,6 +22,8 @@ export interface RegisterPayload {
 export interface AuthSession {
   readonly token: string;
   readonly user: User;
+  /** Lifetime of the access token in seconds, when the server reports one (short-lived tokens). */
+  readonly expiresIn?: number;
 }
 
 /** Login session of the signed-in account. The API marks the one used by the current request. */

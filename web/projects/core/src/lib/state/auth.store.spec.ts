@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideCorelogTesting } from '../../testing';
 import { authInterceptor } from '../interceptors/auth.interceptor';
 import { errorInterceptor } from '../interceptors/error.interceptor';
-import { AUTH_TOKEN_KEY, SessionService } from '../services/session.service';
+import { AUTH_EXPIRES_AT_KEY, AUTH_TOKEN_KEY, SessionService } from '../services/session.service';
 import { AuthStore } from './auth.store';
 import { resetOnLogout } from './session-scoped';
 
@@ -290,5 +290,67 @@ describe('AuthStore', () => {
     expect(store.user()?.avatarKey).toBe('k-2');
     expect(store.isAuthenticated()).toBe(true);
     http.verify();
+  });
+
+  it('keeps the expiry of a short-lived token from the sign-in answer', async () => {
+    const http = setup();
+    const store = TestBed.inject(AuthStore);
+    const pending = store.login({ email: 'ada@example.com', password: 'clave-prueba' });
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush({ data: { ...LOGIN_RESPONSE.data, expires_in: 300 } });
+    await pending;
+    expect(localStorage.getItem(AUTH_EXPIRES_AT_KEY)).not.toBeNull();
+    expect(TestBed.inject(SessionService).expiresAt()).toBeGreaterThan(Date.now());
+  });
+
+  it('stores no expiry for a sign-in answer without expires_in', async () => {
+    const http = setup();
+    await signIn(http);
+    expect(localStorage.getItem(AUTH_EXPIRES_AT_KEY)).toBeNull();
+    http.verify();
+  });
+
+  it('renews a token that is about to expire before checking the account', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-viejo');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 10_000));
+    const store = TestBed.inject(AuthStore);
+    const pending = store.restoreSession();
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: 'token-nuevo', expires_in: 300, user: USER_RESPONSE } });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const me = http.expectOne('/api/v1/users/me');
+    expect(me.request.headers.get('Authorization')).toBe('Bearer token-nuevo');
+    me.flush({ data: USER_RESPONSE });
+    await pending;
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('checks a long-lived stored token without renewing it', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-largo');
+    const store = TestBed.inject(AuthStore);
+    const pending = store.restoreSession();
+    http.expectOne('/api/v1/users/me').flush({ data: USER_RESPONSE });
+    await pending;
+    http.expectNone('/api/v1/auth/refresh');
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('keeps a stored session when its near-expiry renewal fails for another reason', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-viejo');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 10_000));
+    const store = TestBed.inject(AuthStore);
+    const pending = store.restoreSession();
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ error: { message: 'x', code: 'internal' } }, { status: 503, statusText: 'x' });
+    await pending;
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token-viejo');
+    expect(store.isAuthenticated()).toBe(false);
+    expect(store.sessionChecked()).toBe(true);
   });
 });

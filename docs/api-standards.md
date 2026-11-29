@@ -126,6 +126,48 @@ Todos los endpoints que devuelven listados de recursos deben soportar paginació
 
 ---
 
+## 5.1 Tokens de acceso de vida corta y renovación
+
+El servicio de autenticación emite tokens de acceso firmados con ES256 y de vida corta (5 minutos). La renovación usa un token de refresco que viaja en una cookie `corelog_refresh` (HttpOnly, Secure, SameSite=Strict, ruta `/api/v1/auth`) y que el servidor rota en cada uso.
+
+**Contrato de la API**
+
+| Endpoint | Entrada | Respuesta |
+|---|---|---|
+| `POST /api/v1/auth/login` y 2FA | credenciales | Los campos de siempre más `expires_in` (segundos). Sin `expires_in` el token es de larga duración, como antes |
+| `POST /api/v1/auth/refresh` | sin cuerpo, con la cookie | La misma forma que el login, con un token nuevo y la cookie rotada. Error `401` con código `auth.refresh_invalid` si la cookie falta, caducó o se reutilizó |
+| `POST /api/v1/auth/logout` | token de acceso y cookie | Cierra la sesión y borra la cookie |
+
+Una petición con token caducado responde `401` con código `auth.token_expired`. Solo ese código dispara la renovación en el cliente; cualquier otro `401` sigue cerrando la sesión.
+
+**Verificación en el monolito**
+
+Las rutas del monolito aceptan los tokens ES256 con una de estas variables de entorno, y siguen aceptando HS256 con `JWT_SECRET`:
+
+- `JWT_JWKS_URL`: URL del JWKS del servicio de autenticación (https, o http solo en loopback). Las claves se cachean 5 minutos, se recargan al encontrar un `kid` desconocido (como máximo cada 30 segundos) y se usan hasta 1 hora si el JWKS deja de responder.
+- `JWT_JWKS_HTTP_ALLOWED_HOSTS`: opcional. Nombres de host exactos (separados por comas) a los que `JWT_JWKS_URL` puede llegar por `http`, para la red interna de contenedores (por ejemplo `corelog-service-auth`). Sin valor, solo `https` o loopback. Las demás comprobaciones siguen igual: sin credenciales en la URL, sin redirecciones (nunca se siguen), tamaño máximo del documento y tiempos de espera.
+- `JWT_PUBLIC_KEYS_PEM`: lista fija de claves públicas P-256 en PEM, para pruebas o arranque. El `kid` de cada clave es el SHA-256 hexadecimal de su DER.
+
+Definir las dos a la vez impide arrancar. Sin ninguna, el comportamiento es el de siempre. El algoritmo se fija por la clave: un token HS256 nunca se verifica con la clave pública, y `alg: none` se rechaza. Se admiten 30 segundos de desfase en `exp`.
+
+**Comportamiento del cliente web**
+
+- Cuando una petición responde `401 auth.token_expired`, se renueva el token una sola vez (las peticiones concurrentes esperan la misma renovación) y la petición se reintenta una vez con el token nuevo.
+- Si la renovación responde `401`, la sesión termina como en cualquier `401`: se borra el estado y se lleva a la pantalla de acceso conservando la URL de retorno.
+- Si el inicio de sesión devuelve `expires_in`, el token se renueva 60 segundos antes de caducar. La transmisión en vivo de notificaciones se reconecta con el token nuevo, sin esperas adicionales.
+- Un fallo transitorio de la renovación (red, error `5xx` o tiempo agotado) no cierra la sesión: la petición original falla, el estado se conserva y el siguiente intento vuelve a renovar con espera creciente (1 s, duplicando hasta 30 s). Solo `401 auth.refresh_invalid` termina la sesión.
+- Las peticiones a `/auth/login`, `/auth/refresh` y `/auth/logout` nunca disparan una renovación. Los tokens sin `expires_in` no se renuevan.
+
+**Orden de despliegue**
+
+No cambiar el orden. Cada paso tolera el anterior.
+
+1. Monolito con `JWT_JWKS_URL` (o `JWT_PUBLIC_KEYS_PEM`): acepta ES256 y sigue emitiendo HS256.
+2. Cliente web con la renovación: tolera tokens sin `expires_in`.
+3. Servicio de autenticación: emite ES256 de 5 minutos y el token de refresco.
+4. Enrutar `login`, `refresh` y `logout` al servicio de autenticación.
+5. Retirar HS256 cuando termine la ventana de transición.
+
 ## 6. Sincronización del contrato OpenAPI
 
 - La especificación OpenAPI (`openapi.yaml`) en la raíz del repositorio es el contrato vivo de la API.

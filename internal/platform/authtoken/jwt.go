@@ -1,6 +1,7 @@
 package authtoken
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -54,7 +55,22 @@ func sessionIDClaim(id uuid.UUID) string {
 	return id.String()
 }
 
+// Parse verifies an access token. ES256 tokens are checked by the registered asymmetric verifier; every other
+// token is checked as HS256 with secret, exactly as before asymmetric keys existed.
 func Parse(secret, tokenString string) (*Claims, error) {
+	return ParseContext(context.Background(), secret, tokenString)
+}
+
+// ParseContext is Parse with a context that bounds the JWKS lookup of ES256 tokens.
+func ParseContext(ctx context.Context, secret, tokenString string) (*Claims, error) {
+	if tokenAlg(tokenString) == AlgES256 {
+		v := asymmetric.Load()
+		if v == nil {
+			return nil, ErrInvalidToken
+		}
+		return v.Verify(ctx, tokenString)
+	}
+
 	claims := &Claims{}
 
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
