@@ -302,6 +302,8 @@ La API lee su configuración del entorno (y de un archivo `.env` si existe). `.e
 |---|---|---|---|
 | `JWT_SECRET` | `change-me-in-production` | Firma de los tokens de sesión y de los enlaces de invitación | Cadena aleatoria larga (32 bytes o más); el valor por defecto no es aceptable |
 | `JWT_EXPIRATION` | `24h` | Vigencia de la sesión | `8h` a `24h` |
+| `JWT_JWKS_URL` | vacío | JWKS del servicio de autenticación para verificar tokens de acceso ES256 (caché, recarga por `kid` desconocido, hasta 1 hora de tolerancia si el JWKS no responde) | URL `https`; excluyente con `JWT_PUBLIC_KEYS_PEM` |
+| `JWT_PUBLIC_KEYS_PEM` | vacío | Claves públicas P-256 en PEM para verificar tokens ES256 sin JWKS (pruebas o arranque) | Excluyente con `JWT_JWKS_URL` |
 | `TWO_FACTOR_ENCRYPTION_KEY` | vacío | Clave AES de 32 bytes en base64 que cifra los secretos de la verificación en dos pasos. Fuera de `development` la API no arranca sin ella | `openssl rand -base64 32`; no rotarla sin un plan, porque invalida los secretos guardados |
 | `APP_ENCRYPTION_KEY` | vacío | Clave AES de 32 bytes en base64 que cifra los secretos de firma de los webhooks. Sin ella se deriva de `JWT_SECRET` y se registra un aviso | Definirla y distinta de `JWT_SECRET`, para que cambiar `JWT_SECRET` no invalide los webhooks |
 | `LEGAL_ENFORCEMENT` | `warn` | `warn` solo informa de los consentimientos pendientes; `block` responde 403 `legal.consent_pending` hasta que la persona acepte | `block` si hay obligación legal de consentimiento |
