@@ -1,0 +1,61 @@
+# OPTIONAL object storage layer: Garage (S3-compatible, single node) and a one-shot init job.
+# It is never applied automatically: add it with -f when BLOB_DRIVER=s3.
+#
+#   From the repository root (the project directory must be the root so relative paths resolve):
+#     docker compose --project-directory . -f deploy/compose/objectstore.yml up -d
+#   On top of the local stack:  docker compose --project-directory . -f docker-compose.local.yaml -f deploy/compose/objectstore.yml up -d
+#
+# The init job (garage-init) runs once per "up": it assigns the node to a layout, creates the bucket
+# and imports the access key from the environment. Re-running it changes nothing that exists.
+# Clients on the compose network use http://garage:3900 with path-style addressing.
+# Only the S3 port is published, on 127.0.0.1. Rolling back: drop this file from the command.
+# Reference: docs/almacenamiento-de-objetos.md. Variables written as ${VAR:?message} are mandatory.
+services:
+  garage:
+    # Garage 2.6.0, single node, one copy of every object (deploy/objectstore/garage.toml).
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    hostname: garage
+    environment:
+      # Cluster RPC secret (64 hex characters) and admin API token. Generate each with: openssl rand -hex 32
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?define GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?define GARAGE_ADMIN_TOKEN}
+      RUST_LOG: ${GARAGE_LOG:-garage=info}
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/objectstore/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    ports:
+      - "127.0.0.1:${BLOB_S3_HOST_PORT:-3900}:3900"
+    mem_limit: 128m
+    healthcheck:
+      # The image has no shell or HTTP client; the CLI exits 0 when the node answers.
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  garage-init:
+    # Alpine with busybox wget. The script only talks to the admin API over HTTP.
+    image: alpine:3.22
+    restart: "no"
+    depends_on:
+      garage:
+        condition: service_healthy
+    command: ["sh", "/init/garage-init.sh"]
+    volumes:
+      - ${CORELOG_DEPLOY_DIR:-./deploy}/objectstore/garage-init.sh:/init/garage-init.sh:ro
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?define GARAGE_ADMIN_TOKEN}
+      BLOB_S3_BUCKET: ${BLOB_S3_BUCKET:?define BLOB_S3_BUCKET}
+      BLOB_S3_ACCESS_KEY: ${BLOB_S3_ACCESS_KEY:?define BLOB_S3_ACCESS_KEY}
+      BLOB_S3_SECRET_KEY: ${BLOB_S3_SECRET_KEY:?define BLOB_S3_SECRET_KEY}
+      GARAGE_ZONE: ${GARAGE_ZONE:-dc1}
+      GARAGE_CAPACITY_BYTES: ${GARAGE_CAPACITY_BYTES:-1000000000}
+    mem_limit: 64m
+
+volumes:
+  garage_meta:
+  garage_data:
