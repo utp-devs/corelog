@@ -1,27 +1,28 @@
 # syntax=docker/dockerfile:1
 #
 # nginx-clang -- nginx built with Clang/LLVM from upstream sources.
-# Image revision: r2  (see CHANGELOG.md; tag as nginx-clang:<nginx version>-r<revision>)
+# Image revision: r3  (see CHANGELOG.md; tag as nginx-clang:<nginx version>-r<revision>)
 #
 # The compiler, CMake, Ninja, OpenSSL, PCRE2, zlib, brotli, libmaxminddb, yajl,
 # libxml2 and libmodsecurity all come from their original projects, not from apt.
-# apt is used once, in the toolchain stage, for the glibc and GCC runtime
-# development files (libc6-dev, libgcc-N-dev, libstdc++-N-dev): Clang links against
-# them by default and they define the system ABI, so they cannot be swapped.
+# apt is used in the toolchain stage for the glibc and GCC runtime development files
+# (libc6-dev, libgcc-N-dev, libstdc++-N-dev): Clang links against them by default and they
+# define the system ABI, so they cannot be swapped. The otel-grpc stage adds git (FetchContent)
+# and libc-ares-dev (c-ares for gRPC); the rootfs stage adds the libcares2 runtime library.
 # Do not remove libgcc-N-dev: without it every link fails (see docs/vps/16).
 #
 # Every version below is defined ONCE, here. check-updates.sh reads this block.
 # Every downloaded source is pinned by SHA-256, on top of the GPG signature or
 # upstream checksum that is verified when the project publishes one.
 #
-#   docker build -t nginx-clang:1.31.9-r2 .      (or ./build.sh)
+#   docker build -t nginx-clang:1.31.9-r3 .      (or ./build.sh)
 #
 # The build graph is parallel: the stages openssl, zlib, pcre2, maxminddb, yajl,
 # libxml2 and brotli do not depend on each other, so BuildKit runs them together.
 
 ARG DEBIAN=debian:13
 ARG GCC_MAJOR=14
-ARG IMAGE_REVISION=r2
+ARG IMAGE_REVISION=r3
 
 ARG NGINX_VERSION=1.31.9
 ARG NGINX_SHA256=a11c5eeee2e257f4478f0e649f84b0040787d277d2d3e5233952aa6b6dcb80ad
@@ -52,6 +53,9 @@ ARG GEOIP2_MODULE_VERSION=3.4
 ARG GEOIP2_MODULE_SHA256=ad72fc23348d715a330994984531fab9b3606e160483236737f9a4a6957d9452
 ARG NGX_BROTLI_COMMIT=53e0fb5
 ARG NGX_BROTLI_SHA256=27a4352dae4ba4922f9f013f3f0d02359aceeef2701872efa42849c3ba05457a
+# ngx_otel_module (OpenTelemetry traces over OTLP/gRPC), pinned by release tag and archive SHA-256.
+ARG NGINX_OTEL_VERSION=0.1.2
+ARG NGINX_OTEL_SHA256=9bad197b916187e3340ff7a3d7df647053c0fb66df6e85f11be3f4aec1f14f56
 
 # ---------------------------------------------------------------------------
 # toolchain: compiler + build tools (cached; only rebuilt when a tool version changes)
@@ -277,6 +281,49 @@ RUN set -eux; \
     rm -f /opt/modsecurity/lib/*.la /opt/modsecurity/lib/*.a
 
 # ---------------------------------------------------------------------------
+# Dependencies of ngx_otel_module: gRPC C++, protobuf, abseil, re2 and the OpenTelemetry C++ SDK.
+# The module's CMake fetches and builds them (FetchContent; the commits are pinned in the module's
+# CMakeLists.txt at release v0.1.2). The configure and the build of those targets run here, without
+# nginx, so this heavy stage stays cached across nginx revisions. Build instructions:
+# https://github.com/nginxinc/nginx-otel#building (CMake, gRPC and OpenTelemetry fetched).
+# OpenSSL is built again WITH threads: nginx links its own no-threads OpenSSL, but gRPC is
+# multithreaded and must not run on it. The module links this copy with local symbols only
+# (see otel-module), so the two libraries never see each other.
+FROM toolchain AS otel-grpc
+ARG OPENSSL_VERSION
+ARG NGINX_OTEL_VERSION
+ARG NGINX_OTEL_SHA256
+# gRPC 1.49 (pinned by the module) trips a diagnostic that Clang 23 reports as an error by default
+# (missing template argument list after the template keyword). Only that diagnostic is relaxed here,
+# and warnings in the vendored sources do not stop the build. The nginx stage keeps its flags.
+ENV CFLAGS="-O2 -fPIC -fstack-protector-strong -Wno-error" \
+    CXXFLAGS="-O2 -fPIC -fstack-protector-strong -Wno-error -Wno-missing-template-arg-list-after-template-kw"
+COPY --from=zlib /opt/nginx-deps/ /opt/nginx-deps/
+# git: FetchContent clones gRPC and the OpenTelemetry SDK at their pinned commits. libc-ares-dev: c-ares for gRPC.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends git libc-ares-dev; \
+    rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    base=https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}; \
+    curl -fsSLO "$base/openssl-${OPENSSL_VERSION}.tar.gz"; curl -fsSLO "$base/openssl-${OPENSSL_VERSION}.tar.gz.sha256"; \
+    echo "$(cut -d' ' -f1 openssl-${OPENSSL_VERSION}.tar.gz.sha256)  openssl-${OPENSSL_VERSION}.tar.gz" | sha256sum -c; \
+    tar -xzf openssl-${OPENSSL_VERSION}.tar.gz; cd openssl-${OPENSSL_VERSION}; \
+    ./config --prefix=/opt/otel-deps --libdir=lib no-shared no-tests no-docs no-ssl3 no-weak-ssl-ciphers; \
+    make -j"$(nproc)"; make install_sw; \
+    cd /src; rm -rf openssl-${OPENSSL_VERSION}*
+RUN set -eux; \
+    fetch https://github.com/nginxinc/nginx-otel/archive/refs/tags/v${NGINX_OTEL_VERSION}.tar.gz "${NGINX_OTEL_SHA256}" nginx-otel.tar.gz; \
+    tar -xzf nginx-otel.tar.gz; mv nginx-otel-${NGINX_OTEL_VERSION} /src/nginx-otel; rm -f nginx-otel.tar.gz
+# Configure without nginx (the nginx tree is needed only for the module itself) and build the dependencies.
+RUN set -eux; \
+    cmake -G Ninja -S /src/nginx-otel -B /src/otel-build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+      -DCMAKE_PREFIX_PATH="/opt/otel-deps;/opt/nginx-deps" \
+      -DOPENSSL_ROOT_DIR=/opt/otel-deps -DOPENSSL_USE_STATIC_LIBS=TRUE; \
+    cmake --build /src/otel-build --parallel "$(nproc)" --target grpc++ grpc_cpp_plugin protoc opentelemetry_trace
+
+# ---------------------------------------------------------------------------
 FROM toolchain AS nginx
 ARG NGINX_VERSION
 ARG MODSEC_NGINX_VERSION
@@ -362,9 +409,10 @@ ARG GCC_MAJOR
 ENV DEBIAN_FRONTEND=noninteractive
 RUN set -eux; \
     apt-get update; apt-get upgrade -y; \
+    apt-get install -y --no-install-recommends libcares2; \
     mkdir -p /rootfs/var/lib/dpkg/status.d /rootfs/usr/lib /rootfs/usr/lib64 /rootfs/usr/bin /rootfs/usr/sbin; \
     for d in lib lib64 bin sbin; do ln -s "usr/$d" "/rootfs/$d"; done; \
-    for pkg in libc6 libcrypt1 libgcc-s1 libstdc++6 gcc-${GCC_MAJOR}-base; do \
+    for pkg in libc6 libcrypt1 libgcc-s1 libstdc++6 gcc-${GCC_MAJOR}-base libcares2; do \
       dpkg -L "$pkg" | while read -r path; do \
         case "$path" in /usr/share/doc/*/changelog*|/usr/share/lintian/*|/usr/share/man/*|/usr/share/locale/*|*/gconv/*) continue;; esac; \
         [ -d "$path" ] && [ ! -L "$path" ] && continue; \
@@ -384,6 +432,37 @@ RUN set -eux; \
     install -d -o 33 -g 0 /rootfs/var/lib/nginx/body /rootfs/var/lib/nginx/proxy; \
     ln -s /usr/lib/nginx/modules /rootfs/usr/share/nginx/modules; \
     rm -rf /var/lib/apt/lists/*
+# ---------------------------------------------------------------------------
+# ngx_otel_module, built against the SAME nginx source tree and objs/ as the nginx binary above
+# (same configure arguments, so the module is binary compatible with that build).
+# Only the module is compiled here; gRPC and the SDK come from the cached otel-grpc stage.
+# The link flags keep the static OpenSSL, gRPC and protobuf symbols local to the .so, so they
+# cannot interpose on nginx's own OpenSSL, and drop unused sections. The module needs only the
+# libraries the image ships: glibc, libgcc_s, libstdc++ and libcares2 (copied into the rootfs),
+# checked below.
+FROM otel-grpc AS otel-module
+ARG NGINX_VERSION
+COPY --from=nginx /src/nginx-${NGINX_VERSION}/ /src/nginx-${NGINX_VERSION}/
+COPY --from=pcre2 /opt/nginx-deps/ /opt/nginx-deps/
+# nginx headers include pcre2.h and zlib.h from $DEPS (as in the nginx stage); CPATH makes them visible to the
+# module without changing the flags of the cached gRPC build.
+RUN set -eux; \
+    export CPATH=/opt/nginx-deps/include; \
+    cmake -G Ninja -S /src/nginx-otel -B /src/otel-build -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+      -DCMAKE_PREFIX_PATH="/opt/otel-deps;/opt/nginx-deps" \
+      -DOPENSSL_ROOT_DIR=/opt/otel-deps -DOPENSSL_USE_STATIC_LIBS=TRUE \
+      -DNGX_OTEL_NGINX_BUILD_DIR=/src/nginx-${NGINX_VERSION}/objs \
+      -DNGX_OTEL_NGINX_DIR=/src/nginx-${NGINX_VERSION} \
+      -DCMAKE_MODULE_LINKER_FLAGS="-fuse-ld=lld -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,-z,relro -Wl,-z,now"; \
+    cmake --build /src/otel-build --parallel "$(nproc)" --target ngx_otel_module; \
+    so=/src/otel-build/ngx_otel_module.so; \
+    echo "--- size before strip: $(stat -c %s "$so")"; \
+    llvm-strip --strip-unneeded "$so"; \
+    echo "--- shared libraries the module needs:"; llvm-readelf -d "$so" | grep NEEDED; \
+    if llvm-readelf -d "$so" | grep NEEDED | grep -E 'libssl|libcrypto|libz.|libpcre|libprotobuf|libgrpc|libre2|libabsl'; then echo "module links a library the image does not ship"; exit 1; fi; \
+    install -D -m 755 "$so" /out/usr/lib/nginx/modules/ngx_otel_module.so
+
 
 # ---------------------------------------------------------------------------
 FROM scratch AS runtime
@@ -394,6 +473,7 @@ ARG ZLIB_VERSION
 ARG PCRE2_VERSION
 ARG LLVM_VERSION
 ARG MODSECURITY_VERSION
+ARG NGINX_OTEL_VERSION
 LABEL org.opencontainers.image.title="nginx-clang" \
       org.opencontainers.image.description="nginx built with Clang/LLVM with ModSecurity v3, GeoIP2, headers-more and Brotli; distroless-style root filesystem" \
       org.opencontainers.image.version="${NGINX_VERSION}-${IMAGE_REVISION}" \
@@ -405,8 +485,10 @@ LABEL org.opencontainers.image.title="nginx-clang" \
       nginx-clang.zlib="${ZLIB_VERSION}" \
       nginx-clang.pcre2="${PCRE2_VERSION}" \
       nginx-clang.modsecurity="${MODSECURITY_VERSION}" \
-      nginx-clang.llvm="${LLVM_VERSION}"
+      nginx-clang.llvm="${LLVM_VERSION}" \
+      nginx-clang.nginx-otel="${NGINX_OTEL_VERSION}"
 COPY --from=rootfs /rootfs/ /
 COPY --from=nginx /out/ /
+COPY --from=otel-module /out/ /
 STOPSIGNAL SIGQUIT
 CMD ["/usr/sbin/nginx", "-g", "daemon off;"]

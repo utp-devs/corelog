@@ -36,6 +36,7 @@ check "ModSecurity-nginx" MODSEC_NGINX_VERSION
 check "headers-more-nginx-module" HEADERS_MORE_VERSION
 check "ngx_http_geoip2_module" GEOIP2_MODULE_VERSION
 check "ngx_brotli" NGX_BROTLI_COMMIT
+check "ngx_otel_module \(OpenTelemetry\)" NGINX_OTEL_VERSION
 
 echo "== revision"
 TAG="$(arg NGINX_VERSION)-$(arg IMAGE_REVISION)"

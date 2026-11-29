@@ -38,6 +38,8 @@ services:
     ports:
       # OTLP/HTTP for processes running on the host (for example a local API started with go run).
       - "127.0.0.1:${OTLP_HTTP_PORT:-4318}:4318"
+      # OTLP/gRPC: the host nginx (ngx_otel_module) exports traces here.
+      - "127.0.0.1:${OTLP_GRPC_PORT:-4317}:4317"
     networks: [default, observability]
     # The image is built from scratch (no shell, no wget), so it cannot define a container healthcheck.
     # Liveness is not probed from outside: the health_check extension listens on 13133 inside the observability network only.
