@@ -2,8 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideCorelogTesting } from '../../testing';
+import { TokenRefreshService } from '../services/token-refresh.service';
 import { authInterceptor } from '../interceptors/auth.interceptor';
 import { errorInterceptor } from '../interceptors/error.interceptor';
 import { AUTH_EXPIRES_AT_KEY, AUTH_TOKEN_KEY, SessionService } from '../services/session.service';
@@ -352,5 +354,129 @@ describe('AuthStore', () => {
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token-viejo');
     expect(store.isAuthenticated()).toBe(false);
     expect(store.sessionChecked()).toBe(true);
+  });
+});
+
+describe('AuthStore proactive renewal after a page load', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    TestBed.inject(TokenRefreshService).cancel();
+    vi.useRealTimers();
+  });
+
+  it('schedules the renewal from the stored expiry when a far-expiry session is restored', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-1');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 300_000));
+    const store = TestBed.inject(AuthStore);
+
+    const pending = store.restoreSession();
+    http.expectOne('/api/v1/users/me').flush({ data: USER_RESPONSE });
+    await pending;
+
+    await vi.advanceTimersByTimeAsync(239_000);
+    http.expectNone('/api/v1/auth/refresh');
+    await vi.advanceTimersByTimeAsync(1_000);
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: 'token-2', expires_in: 300, user: USER_RESPONSE } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token-2');
+    http.verify();
+  });
+
+  it('renews once at once when the restored token is inside the renewal margin', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-viejo');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 10_000));
+    const store = TestBed.inject(AuthStore);
+
+    const pending = store.restoreSession();
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: 'token-nuevo', expires_in: 300, user: USER_RESPONSE } });
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectOne('/api/v1/users/me').flush({ data: USER_RESPONSE });
+    await pending;
+
+    // The renewed token is armed for its own expiry, so nothing else is requested right away.
+    await vi.advanceTimersByTimeAsync(60_000);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('renews once at once when the stored token has already expired', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-viejo');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() - 5_000));
+    const store = TestBed.inject(AuthStore);
+
+    const pending = store.restoreSession();
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush({ data: { token: 'token-nuevo', expires_in: 300, user: USER_RESPONSE } });
+    await vi.advanceTimersByTimeAsync(0);
+    http.expectOne('/api/v1/users/me').flush({ data: USER_RESPONSE });
+    await pending;
+
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBe('token-nuevo');
+    http.verify();
+  });
+
+  it('arms nothing when the stored token has no expiry', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-largo');
+    const store = TestBed.inject(AuthStore);
+
+    const pending = store.restoreSession();
+    http.expectOne('/api/v1/users/me').flush({ data: USER_RESPONSE });
+    await pending;
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('clears the renewal timer on logout', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-1');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 300_000));
+    const store = TestBed.inject(AuthStore);
+
+    const pending = store.restoreSession();
+    http.expectOne('/api/v1/users/me').flush({ data: USER_RESPONSE });
+    await pending;
+
+    store.logout();
+    http.expectOne('/api/v1/auth/logout').flush(null);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    http.expectNone('/api/v1/auth/refresh');
+    http.verify();
+  });
+
+  it('does not double-renew when two apps restore the same session in one tab', async () => {
+    const http = setup();
+    localStorage.setItem(AUTH_TOKEN_KEY, 'token-viejo');
+    localStorage.setItem(AUTH_EXPIRES_AT_KEY, String(Date.now() + 10_000));
+    const first = TestBed.inject(AuthStore);
+    const second = TestBed.runInInjectionContext(() => new AuthStore());
+
+    const restoring = Promise.all([first.restoreSession(), second.restoreSession()]);
+    const renewals = http.match('/api/v1/auth/refresh');
+    expect(renewals.length).toBe(1);
+    renewals[0].flush({ data: { token: 'token-nuevo', expires_in: 300, user: USER_RESPONSE } });
+    await vi.advanceTimersByTimeAsync(0);
+    const accounts = http.match('/api/v1/users/me');
+    expect(accounts.length).toBe(2);
+    accounts.forEach((request) => request.flush({ data: USER_RESPONSE }));
+    await restoring;
+
+    expect(first.isAuthenticated()).toBe(true);
+    expect(second.isAuthenticated()).toBe(true);
+    http.verify();
   });
 });

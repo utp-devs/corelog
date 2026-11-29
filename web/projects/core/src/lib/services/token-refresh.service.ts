@@ -36,6 +36,12 @@ export function isRenewalRefused(error: unknown): boolean {
   return apiError.status === 401 && apiError.code === REFRESH_REFUSED_CODE;
 }
 
+/**
+ * The renewal in progress. Kept at module level so every service instance in the tab shares one request,
+ * even when two CoreLog apps start in the same page: the server rotates the refresh token on every use.
+ */
+let sharedInFlight: Promise<string> | null = null;
+
 /** Errors of requests whose renewal failed for another reason (network, 5xx, timeout): the session is kept. */
 const unavailableRenewals = new WeakSet<object>();
 
@@ -67,7 +73,6 @@ export class TokenRefreshService {
   private readonly baseUrl = inject(API_URL);
   private readonly session = inject(SessionService);
 
-  private inFlight: Promise<string> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Consecutive renewals that failed without a refusal, and the earliest time of the next attempt. */
   private failures = 0;
@@ -83,10 +88,10 @@ export class TokenRefreshService {
    * refresh is refused (401 auth.refresh_invalid when the cookie is missing, expired or reused).
    */
   refresh(): Promise<string> {
-    this.inFlight ??= this.attempt().finally(() => {
-      this.inFlight = null;
+    sharedInFlight ??= this.attempt().finally(() => {
+      sharedInFlight = null;
     });
-    return this.inFlight;
+    return sharedInFlight;
   }
 
   /**
@@ -127,6 +132,23 @@ export class TokenRefreshService {
       expiresInSeconds * 1000 - TOKEN_RENEW_MARGIN_SECONDS * 1000,
     );
     this.arm(this.session.token(), delay);
+  }
+
+  /**
+   * Re-arms the proactive renewal for a token restored from storage, from its stored expiry (epoch ms), as
+   * after a login. Inside the renewal margin, or already expired, the token is renewed at once. Null means
+   * the server did not report an expiry, so nothing is armed.
+   */
+  resume(expiresAtMs: number | null): void {
+    if (expiresAtMs === null) {
+      return;
+    }
+    const remainingSeconds = (expiresAtMs - Date.now()) / 1000;
+    if (remainingSeconds > TOKEN_RENEW_MARGIN_SECONDS) {
+      this.schedule(remainingSeconds);
+      return;
+    }
+    void this.renewProactively(this.session.token());
   }
 
   private arm(armedFor: string | null, delay: number): void {
