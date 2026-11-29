@@ -1,4 +1,5 @@
 import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { API_URL } from '../config/api.config';
 import type {
@@ -12,6 +13,7 @@ import { sessionIdOfToken } from '../utils/session-token';
 import { SseParser, type SseEvent } from '../utils/sse-parser';
 import { toNotification } from './api/notification-api.service';
 import { SessionService } from './session.service';
+import { TOKEN_EXPIRED_CODE, TokenRefreshService } from './token-refresh.service';
 
 /** The `fetch` used to open the stream. Replaced in tests. */
 export const STREAM_FETCH = new InjectionToken<typeof fetch>('STREAM_FETCH', {
@@ -58,6 +60,7 @@ export class NotificationStream {
   private readonly baseUrl = inject(API_URL);
   private readonly fetchFn = inject(STREAM_FETCH);
   private readonly random = inject(STREAM_RANDOM);
+  private readonly refresh = inject(TokenRefreshService);
 
   private running = false;
   private abort: AbortController | null = null;
@@ -67,6 +70,12 @@ export class NotificationStream {
   private lastEventId: string | null = null;
   private retryMs = STREAM_RETRY_MS;
   private failures = 0;
+  /** Token the open connection was made with. */
+  private connectedToken: string | null = null;
+  /** Set when the token changed under an open or expired connection: the next attempt is immediate. */
+  private renewedWhileOpen = false;
+  /** Body reader of the open connection, cancelled when the token changes. */
+  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
   private readonly connectedState = signal(false);
   private readonly alertState = signal<SecurityAlert | null>(null);
@@ -78,6 +87,7 @@ export class NotificationStream {
 
   constructor() {
     resetOnLogout(() => this.stop());
+    this.refresh.renewed.pipe(takeUntilDestroyed()).subscribe(() => this.onTokenRenewed());
   }
 
   /** Opens the stream. Calling it again while it runs, or without a session, has no effect. */
@@ -98,6 +108,7 @@ export class NotificationStream {
     this.abort = null;
     this.clearWait();
     this.lastEventId = null;
+    this.renewedWhileOpen = false;
     this.connectedState.set(false);
     this.store.setLive(false);
     this.dismissAlert();
@@ -124,6 +135,11 @@ export class NotificationStream {
       }
       this.connectedState.set(false);
       this.store.setLive(false);
+      if (this.renewedWhileOpen) {
+        // The token changed: reconnect at once with it. This is not a failure, so no backoff applies.
+        this.renewedWhileOpen = false;
+        continue;
+      }
       this.failures += 1;
       await this.wait(this.delay());
     }
@@ -152,12 +168,37 @@ export class NotificationStream {
     this.wakeUp = null;
   }
 
+  /** A renewed token replaces the one the open connection uses: the stream is cut and reopened with it. */
+  private onTokenRenewed(): void {
+    if (!this.running || this.connectedToken === this.session.token()) {
+      return;
+    }
+    this.renewedWhileOpen = true;
+    this.abort?.abort();
+    void this.reader?.cancel().catch(() => undefined);
+  }
+
+  /** A 401 caused by an expired token is answered by one renewal; the stream then reconnects. */
+  private async renewAfterExpiry(response: Response): Promise<boolean> {
+    try {
+      const body = (await response.json()) as { error?: { code?: string } } | null;
+      if (body?.error?.code !== TOKEN_EXPIRED_CODE) {
+        return false;
+      }
+      await this.refresh.refresh();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private async connectOnce(): Promise<Outcome> {
     const token = this.session.token();
     if (!token) {
       this.stop();
       return 'final';
     }
+    this.connectedToken = token;
     const abort = new AbortController();
     this.abort = abort;
     const headers: Record<string, string> = {
@@ -173,6 +214,9 @@ export class NotificationStream {
       signal: abort.signal,
     });
     if (response.status === 401) {
+      if (await this.renewAfterExpiry(response)) {
+        return 'retry';
+      }
       this.stop();
       this.session.expire();
       return 'final';
@@ -192,6 +236,7 @@ export class NotificationStream {
     const parser = new SseParser((ms) => (this.retryMs = Math.max(ms, 0)));
     const decoder = new TextDecoder();
     const reader = response.body.getReader();
+    this.reader = reader;
     let first = true;
     for (;;) {
       const { done, value } = await reader.read();
