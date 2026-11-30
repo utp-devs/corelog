@@ -170,10 +170,17 @@
 <app-dialog
   size="sm"
   heading="Generar códigos nuevos"
-  subtitle="Los códigos anteriores dejarán de funcionar. Confirma con un código de tu aplicación."
+  subtitle="Los códigos anteriores dejarán de funcionar. Confirma con tu contraseña y un código de tu aplicación."
   [open]="dialog() === 'regenerate'"
   (closeRequested)="close()"
 >
+  <app-field-row #regenPassRow label="Contraseña actual">
+    <app-password-input
+      [inputId]="regenPassRow.controlId"
+      autocomplete="current-password"
+      [formControl]="password"
+    />
+  </app-field-row>
   <app-field-row #regenRow label="Código de 6 dígitos">
     <input
       pInputText

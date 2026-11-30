@@ -53,9 +53,9 @@ export class TwoFactorStore {
     this.status.load(this.api.status());
   }
 
-  /** Replaces the recovery codes with a new set. */
-  async regenerateRecoveryCodes(code: string): Promise<void> {
-    this.codesState.set(await this.run(this.api.regenerateRecoveryCodes(code)));
+  /** Replaces the recovery codes with a new set. Needs the account password and a current code. */
+  async regenerateRecoveryCodes(password: string, code: string): Promise<void> {
+    this.codesState.set(await this.run(this.api.regenerateRecoveryCodes(password, code)));
     this.status.load(this.api.status());
   }
 

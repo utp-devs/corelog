@@ -80,12 +80,12 @@ export class TwoFactorApiService {
     return this.http.post<void>(`${this.baseUrl}/2fa/disable`, body, { context: this.quiet() });
   }
 
-  /** Replaces the recovery codes (the old ones stop working). Needs a current code. */
-  regenerateRecoveryCodes(code: string): Observable<string[]> {
+  /** Replaces the recovery codes (the old ones stop working). Needs the password and a current code. */
+  regenerateRecoveryCodes(password: string, code: string): Observable<string[]> {
     return this.http
       .post<Envelope<CodesDto>>(
         `${this.baseUrl}/2fa/recovery-codes`,
-        { code },
+        { password, code },
         { context: this.quiet() },
       )
       .pipe(map(({ data }) => data.recovery_codes));

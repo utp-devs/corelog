@@ -61,6 +61,25 @@ async function settle(fixture: {
   fixture.detectChanges();
 }
 
+function typeInto(selector: string, value: string): void {
+  const input = document.querySelector<HTMLInputElement>(selector);
+  if (!input) throw new Error(`no input for ${selector}`);
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+}
+
+function fillRegenerate(password: string, code: string): void {
+  typeInto('app-password-input input', password);
+  typeInto('[data-testid="two-factor-regen-code"]', code);
+}
+
+function clickGenerate(): void {
+  const button = Array.from(document.querySelectorAll('button')).find(
+    (item) => item.textContent?.trim() === 'Generar',
+  );
+  button?.click();
+}
+
 describe('ProfileTwoFactorSection', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -89,6 +108,69 @@ describe('ProfileTwoFactorSection', () => {
     await settle(fixture);
     document.querySelector<HTMLButtonElement>('[data-testid="recovery-done"] button')?.click();
     expect(store.clearRecoveryCodes).toHaveBeenCalled();
+  });
+
+  it('asks for the password and a code before generating new recovery codes', async () => {
+    const { fixture, store, root } = setup(ON);
+    await settle(fixture);
+    root.querySelector<HTMLButtonElement>('[data-testid="two-factor-regenerate"] button')?.click();
+    await settle(fixture);
+    fillRegenerate('Secreta-1', '123456');
+    await settle(fixture);
+    clickGenerate();
+    await settle(fixture);
+    expect(store.regenerateRecoveryCodes).toHaveBeenCalledWith('Secreta-1', '123456');
+  });
+
+  it('does not generate codes until the password is filled in', async () => {
+    const { fixture, store, root } = setup(ON);
+    await settle(fixture);
+    root.querySelector<HTMLButtonElement>('[data-testid="two-factor-regenerate"] button')?.click();
+    await settle(fixture);
+    fillRegenerate('', '123456');
+    clickGenerate();
+    await settle(fixture);
+    expect(store.regenerateRecoveryCodes).not.toHaveBeenCalled();
+  });
+
+  it('explains a wrong password in Spanish and clears the password field', async () => {
+    const { fixture, store, root } = setup(ON);
+    store.regenerateRecoveryCodes.mockRejectedValueOnce({
+      status: 401,
+      code: 'auth.incorrect_password',
+      message: 'incorrect',
+      details: [],
+    });
+    await settle(fixture);
+    root.querySelector<HTMLButtonElement>('[data-testid="two-factor-regenerate"] button')?.click();
+    await settle(fixture);
+    fillRegenerate('mal', '123456');
+    clickGenerate();
+    await settle(fixture);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'La contraseña no es correcta.',
+    );
+    expect(document.querySelector<HTMLInputElement>('app-password-input input')?.value).toBe('');
+  });
+
+  it('tells the person to wait, with the Retry-After time, when rate limited', async () => {
+    const { fixture, store, root } = setup(ON);
+    store.regenerateRecoveryCodes.mockRejectedValueOnce({
+      status: 429,
+      code: 'rate_limited',
+      message: 'too many',
+      details: [],
+      retryAfterSeconds: 120,
+    });
+    await settle(fixture);
+    root.querySelector<HTMLButtonElement>('[data-testid="two-factor-regenerate"] button')?.click();
+    await settle(fixture);
+    fillRegenerate('Secreta-1', '123456');
+    clickGenerate();
+    await settle(fixture);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'Inténtalo de nuevo en 2 minutos.',
+    );
   });
 
   it('lists the actions for an account that already has it', async () => {
