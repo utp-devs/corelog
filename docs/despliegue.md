@@ -199,7 +199,7 @@ Notas de operación:
 - El apagado ordenado es igual en todos: se deja de aceptar peticiones, se cancelan los runtimes, se espera hasta `SERVER_SHUTDOWN_TIMEOUT` y la conexión a la base se cierra al final. El `/ready` de un proceso sin `http` responde 503 mientras se apaga.
 - Ejemplo con la misma imagen: contenedor de la API con `ROLE=http`; otro con `ROLE=worker` (o `RUNTIMES=webhooks`, `RUNTIMES=imports`, etc., uno por servicio) y el mismo entorno. Comprobación de salud: `wget -q -O /dev/null http://localhost:8081/ready`.
 - En local: `CORELOG_API_ROLE=http CORELOG_IMPORTS_DIR=/var/lib/corelog/imports docker compose -f docker-compose.local.yaml --profile split up -d` levanta la API sin tareas de fondo y el servicio `worker`. Sin el perfil `split` nada cambia.
-- Producción no cambia hasta que se actualice el compose de despliegue de forma deliberada: sin `ROLE` ni `RUNTIMES` el proceso sigue siendo `all`.
+- Sin `ROLE` ni `RUNTIMES` en este compose el proceso sigue siendo `all`. Producción fija sus runtimes por la capa `monolith-runtimes.yml` del repositorio `corelog-deploy` (ver [Monolito como respaldo HTTP en producción](#monolito-como-respaldo-http-en-producción)).
 
 ## Traspaso de tareas a otro servicio
 
@@ -215,7 +215,7 @@ Reglas de comportamiento:
 - Los nombres no distinguen mayúsculas ni espacios alrededor de la coma.
 - Una tarea desactivada no se registra ni se ejecuta. Al arrancar se escribe una línea en el log por cada una (`job disabled by SCHEDULER_DISABLED_JOBS`). Una regla desactivada no se ejecuta ni cuenta en el resultado de su tarea.
 - Un nombre que no corresponde a ninguna tarea o regla produce un aviso en el log al arrancar, para detectar erratas. No detiene el proceso.
-- Las tareas desactivadas no aparecen en `GET /admin/jobs`, porque ese listado sale de las tareas registradas. Su última fila conserva la fecha en que se ejecutaron por última vez.
+- `GET /admin/jobs` lee toda la tabla `scheduler_jobs`, sin filtrar por `last_seen_at`. Una tarea desactivada que se registró antes sigue apareciendo, con su `last_seen_at` congelado en el último arranque en que estaba activa y con la fecha de su última ejecución. Una tarea desactivada desde el primer arranque nunca aparece en el listado.
 - Los candados de PostgreSQL de la depuración no cambian: `0x636c726574_01` (eliminados), `_02` (housekeeping) y `_03` (archivos huérfanos). Otro servicio puede reutilizar `_02`.
 - Las reglas `password_reset_tokens` y `email_verification_tokens` aparecen en dos tareas (`retention-housekeeping` y `security-cleanup`). Su nombre desactiva la limpieza en las dos, porque es el mismo dato.
 
@@ -263,6 +263,18 @@ Ojo: la entrega de webhooks, las reglas programadas de automatización y las imp
 5. Para volver atrás, quita el nombre de la variable (o devuelve el runtime a `RUNTIMES`) y reinicia. Las filas antiguas de `scheduler_runs` no se tocan.
 
 Si la tarea es diaria, desactiva aquí y habilita allí en el mismo día para que no quede un horario sin ejecutar. Las tareas de limpieza son idempotentes, así que un solapamiento breve es seguro.
+
+## Monolito como respaldo HTTP en producción
+
+En producción el monolito ejecuta solo el runtime `http`: `MONOLITH_RUNTIMES=http` en el entorno del servidor. La capa `monolith-runtimes.yml` pasa ese valor a `RUNTIMES` del proceso. Las rutas, los procesadores de eventos y las tareas programadas viven en servicios independientes, y el monolito queda como respaldo HTTP: sigue atendiendo las rutas que todavía no tienen servicio y es la ruta de respaldo de las demás.
+
+Las capas de cada pieza están en el repositorio `corelog-deploy`, carpeta `compose/`:
+
+- `service-<nombre>.yml` y `route-service-<nombre>.yml`: el servicio y el enrutamiento de sus rutas (con Traefik, el monolito queda como ruta de respaldo). Servicios con rutas: auth, note, favorite, legal, audit, job, team, api-token, roadmap, calendar, notification, search, dashboard, report, organization, webhook, automation-rule, version, workflow, worklog, sprint, board, project, import-export e issue.
+- `event-<nombre>.yml`: procesadores de eventos y tareas programadas. Procesadores: job, auth, notification, organization, webhook, audit, automation, import-export, search y retention. Se activan añadiendo su capa a `COMPOSE_FILE`; algunos necesitan además su variable de activación.
+- `monolith-runtimes.yml`: limita los runtimes del monolito a los que indica `MONOLITH_RUNTIMES`. Para volver a ejecutar un runtime en el monolito, se restaura su valor en `MONOLITH_RUNTIMES` y se recrea el contenedor `api`.
+
+Para comprobar el estado después de un cambio de capa: el proceso `api` debe registrar el runtime `http` al arrancar y `/ready` debe responder 200 a través de Traefik.
 
 ## Variables de entorno de la API
 

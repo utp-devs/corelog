@@ -305,7 +305,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/TwoFactorCodeRequest'
+              $ref: '#/components/schemas/TwoFactorRecoveryCodesRequest'
       responses:
         '200':
           description: Nuevos codigos de recuperacion, mostrados una sola vez
@@ -10586,6 +10586,18 @@ components:
       required: [code]
       additionalProperties: false
       properties:
+        code:
+          type: string
+          maxLength: 16
+          description: Codigo de 6 digitos de la aplicacion de autenticacion
+    TwoFactorRecoveryCodesRequest:
+      type: object
+      description: Requiere la contrasena actual y un codigo de la aplicacion de autenticacion.
+      required: [password, code]
+      additionalProperties: false
+      properties:
+        password:
+          type: string
         code:
           type: string
           maxLength: 16

@@ -2,11 +2,15 @@ package config
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
 )
+
+// DefaultJWTSecret is the JWT_SECRET used when none is set. It is public, so production refuses to start with it.
+const DefaultJWTSecret = "change-me-in-production"
 
 type Config struct {
 	Server   ServerConfig
@@ -115,5 +119,22 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	if err := cfg.Auth.validateJWTSecret(cfg.Server.IsProduction()); err != nil {
+		return nil, err
+	}
+
 	return cfg, nil
+}
+
+// validateJWTSecret refuses an empty or the default JWT secret in production, where tokens signed with a public
+// key would be forgeable. Development and test stacks keep the default so they start without configuration.
+func (a AuthConfig) validateJWTSecret(production bool) error {
+	if !production {
+		return nil
+	}
+	secret := strings.TrimSpace(a.JWTSecret)
+	if secret == "" || secret == DefaultJWTSecret {
+		return fmt.Errorf("config: JWT_SECRET must be set to a value other than %q when APP_ENV is production", DefaultJWTSecret)
+	}
+	return nil
 }
