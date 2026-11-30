@@ -215,7 +215,7 @@ Reglas de comportamiento:
 - Los nombres no distinguen mayúsculas ni espacios alrededor de la coma.
 - Una tarea desactivada no se registra ni se ejecuta. Al arrancar se escribe una línea en el log por cada una (`job disabled by SCHEDULER_DISABLED_JOBS`). Una regla desactivada no se ejecuta ni cuenta en el resultado de su tarea.
 - Un nombre que no corresponde a ninguna tarea o regla produce un aviso en el log al arrancar, para detectar erratas. No detiene el proceso.
-- Las tareas desactivadas no aparecen en `GET /admin/jobs`, porque ese listado sale de las tareas registradas. Su última fila conserva la fecha en que se ejecutaron por última vez.
+- `GET /admin/jobs` lee toda la tabla `scheduler_jobs`, sin filtrar por `last_seen_at`. Una tarea desactivada que se registró antes sigue apareciendo, con su `last_seen_at` congelado en el último arranque en que estaba activa y con la fecha de su última ejecución. Una tarea desactivada desde el primer arranque nunca aparece en el listado.
 - Los candados de PostgreSQL de la depuración no cambian: `0x636c726574_01` (eliminados), `_02` (housekeeping) y `_03` (archivos huérfanos). Otro servicio puede reutilizar `_02`.
 - Las reglas `password_reset_tokens` y `email_verification_tokens` aparecen en dos tareas (`retention-housekeeping` y `security-cleanup`). Su nombre desactiva la limpieza en las dos, porque es el mismo dato.
 
