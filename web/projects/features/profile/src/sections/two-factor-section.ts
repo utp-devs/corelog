@@ -12,6 +12,8 @@ import {
   NotificationService,
   TwoFactorStore,
   asApiError,
+  isRateLimited,
+  rateLimitMessage,
   type TwoFactorEnrollment,
 } from '@corelog/core';
 import { Dialog } from '@corelog/ui/dialog';
@@ -33,8 +35,11 @@ type Dialogs = 'enroll' | 'codes' | 'disable' | 'regenerate' | null;
 /** Message of a failed security call, with the wording of the codes this section knows. */
 function failureText(error: unknown): string {
   const api = asApiError(error);
+  if (isRateLimited(api)) return rateLimitMessage(api);
   if (api.code === 'auth.two_factor_invalid') return CODE_INVALID;
-  if (api.code === 'auth.invalid_credentials') return PASSWORD_INVALID;
+  if (api.code === 'auth.invalid_credentials' || api.code === 'auth.incorrect_password') {
+    return PASSWORD_INVALID;
+  }
   return api.message;
 }
 
@@ -140,13 +145,16 @@ export class ProfileTwoFactorSection {
   }
 
   protected async regenerate(): Promise<void> {
-    if (this.code.value.trim() === '') return;
+    const proof = this.code.value.trim();
+    if (this.password.value === '' || proof === '') return;
     this.error.set(null);
     try {
-      await this.store.regenerateRecoveryCodes(this.code.value.trim());
+      await this.store.regenerateRecoveryCodes(this.password.value, proof);
+      this.resetForm();
     } catch (error) {
       this.error.set(failureText(error));
       this.code.reset('');
+      if (asApiError(error).code === 'auth.incorrect_password') this.password.reset('');
     }
   }
 

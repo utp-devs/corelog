@@ -74,6 +74,30 @@ describe('TwoFactorStore', () => {
     expect(store.recoveryCodes()).toBeNull();
   });
 
+  it('regenerates the recovery codes with the password and a code', async () => {
+    const regenerate = store.regenerateRecoveryCodes('secret', '123456');
+    const request = http.expectOne('/api/v1/auth/2fa/recovery-codes');
+    expect(request.request.body).toEqual({ password: 'secret', code: '123456' });
+    request.flush({ data: { recovery_codes: CODES } });
+    await regenerate;
+    http
+      .expectOne('/api/v1/auth/2fa')
+      .flush({ data: { enabled: true, enabled_at: null, recovery_codes_remaining: 10 } });
+    expect(store.recoveryCodes()).toEqual(CODES);
+  });
+
+  it('rejects a wrong password with the incorrect_password error and keeps no codes', async () => {
+    const regenerate = store.regenerateRecoveryCodes('nope', '123456');
+    http
+      .expectOne('/api/v1/auth/2fa/recovery-codes')
+      .flush(
+        { error: { code: 'auth.incorrect_password', message: 'La contraseña no es correcta' } },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await expect(regenerate).rejects.toMatchObject({ code: 'auth.incorrect_password' });
+    expect(store.recoveryCodes()).toBeNull();
+  });
+
   it('disables with the password and a code, then refreshes the status', async () => {
     const disable = store.disable({ password: 'secret', code: '123456' });
     const request = http.expectOne('/api/v1/auth/2fa/disable');
