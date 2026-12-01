@@ -49,4 +49,11 @@
   &__submit {
     @include a.submit;
   }
+
+  &__status {
+    margin: 0;
+    color: var(--cl-text-subtle);
+    font-size: var(--cl-font-body);
+    text-align: center;
+  }
 }

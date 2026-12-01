@@ -29,6 +29,7 @@
     "docs:screenshots": "playwright test --config playwright.docs.config.ts",
     "e2e:visual": "playwright test --grep @visual",
     "e2e:functional": "playwright test --grep-invert @visual",
+    "e2e:mocked": "playwright test --config playwright.mocked.config.ts",
     "lint": "eslint projects e2e",
     "lint:fix": "eslint projects e2e --fix",
     "lint:boundaries": "node scripts/lint-boundaries.mjs",
