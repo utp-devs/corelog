@@ -11,7 +11,24 @@
   switchPath="/register"
   [switchQuery]="registerQuery"
 >
-  @if (challenge()) {
+  @if (oidcBusy()) {
+    <p class="login-page__status" role="status" aria-live="polite" data-testid="oidc-status">
+      {{ oidcStatusText() }}
+    </p>
+  } @else if (oidcPhase() === 'failed') {
+    <div class="login-page__form">
+      @if (oidcFailure(); as failure) {
+        <app-auth-alert tone="error" data-testid="oidc-error">{{ failure.message }}</app-auth-alert>
+      }
+      <p-button
+        class="login-page__submit"
+        data-testid="oidc-retry"
+        label="Reintentar"
+        [fluid]="true"
+        (click)="retryOidc()"
+      />
+    </div>
+  } @else if (challenge()) {
     <form
       class="login-page__form"
       novalidate
