@@ -1,0 +1,67 @@
+name: VPS admin allowlist
+
+# Manual maintenance: lifts a Fail2Ban ban for one administrator IP and keeps it allowed permanently
+# (Fail2Ban ignoreip in jail.local and a ufw allow rule inserted first). It reaches the server with the
+# deploy key, so it works even when the administrator's own connection is banned.
+on:
+  workflow_dispatch:
+    inputs:
+      ip:
+        description: Administrator public IPv4 address to unban and allow
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  allowlist:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      ADMIN_IP: ${{ inputs.ip }}
+    steps:
+      - name: Validate the IP address
+        run: |
+          echo "$ADMIN_IP" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || { echo "invalid IPv4 address"; exit 1; }
+
+      - name: Configure SSH (pinned host key)
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf "%s\n" "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf "%s\n" "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf "Host vps\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n" "$VPS_HOST" "$VPS_USER" > ~/.ssh/config
+
+      - name: Unban and allow the address
+        run: |
+          ssh vps "ADMIN_IP=$ADMIN_IP sh -s" <<'REMOTE'
+          set -eu
+          echo "== bans before"
+          fail2ban-client banned 2>/dev/null || true
+          for jail in $(fail2ban-client status | sed -n 's/.*Jail list:[[:space:]]*//p' | tr ',' ' '); do
+            fail2ban-client set "$jail" unbanip "$ADMIN_IP" >/dev/null 2>&1 || true
+          done
+          touch /etc/fail2ban/jail.local
+          cp -p /etc/fail2ban/jail.local "/etc/fail2ban/jail.local.bak-$(date +%Y%m%d%H%M%S)"
+          if ! grep -q '^\[DEFAULT\]' /etc/fail2ban/jail.local; then printf '[DEFAULT]\n' >> /etc/fail2ban/jail.local; fi
+          if grep -q '^ignoreip' /etc/fail2ban/jail.local; then
+            grep -q "$ADMIN_IP" /etc/fail2ban/jail.local || sed -i "s|^ignoreip.*|& $ADMIN_IP|" /etc/fail2ban/jail.local
+          else
+            sed -i "/^\[DEFAULT\]/a ignoreip = 127.0.0.1/8 ::1 $ADMIN_IP" /etc/fail2ban/jail.local
+          fi
+          systemctl restart fail2ban
+          ufw status | grep -q "ALLOW.*$ADMIN_IP" || ufw insert 1 allow from "$ADMIN_IP" comment 'administrator'
+          echo "== result"
+          fail2ban-client get sshd ignoreip
+          ufw status numbered | head -6
+          fail2ban-client banned 2>/dev/null || true
+          REMOTE
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -rf ~/.ssh
