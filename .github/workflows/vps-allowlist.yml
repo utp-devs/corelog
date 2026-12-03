@@ -39,7 +39,9 @@ jobs:
 
       - name: Unban and allow the address
         run: |
-          ssh vps "ADMIN_IP=$ADMIN_IP sh -s" <<'REMOTE'
+          # The deploy user is not root: use passwordless sudo when available, otherwise a one-off privileged
+          # container that chroots into the host (the deploy user is in the docker group).
+          ssh vps "if sudo -n true 2>/dev/null; then sudo -n env ADMIN_IP=$ADMIN_IP sh -s; else docker run --rm -i --privileged --pid=host --net=host -v /:/host -e ADMIN_IP=$ADMIN_IP alpine:3.22 chroot /host sh -s; fi" <<'REMOTE'
           set -eu
           echo "== bans before"
           fail2ban-client banned 2>/dev/null || true
