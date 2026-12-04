@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { THEME_STORAGE_KEY } from '@corelog/core';
@@ -9,6 +9,7 @@ import { AuthLayout } from './auth-layout';
 
 @Component({
   imports: [AuthLayout],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-auth-layout [variant]="variant()" title="Iniciar sesión"
     ><p>Formulario</p></app-auth-layout
   >`,

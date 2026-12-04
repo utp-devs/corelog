@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -38,7 +38,7 @@ function setup(): HttpTestingController {
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+      provideHttpClient(withXhr(), withInterceptors([authInterceptor, errorInterceptor])),
       provideHttpClientTesting(),
     ],
   });

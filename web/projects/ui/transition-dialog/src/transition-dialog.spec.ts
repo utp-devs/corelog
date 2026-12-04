@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { IssueTransition } from '@corelog/core';
@@ -25,7 +25,7 @@ function create(transition: IssueTransition = CLOSE): {
   confirmed: TransitionDialogValue[];
 } {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent(TransitionDialog);
   fixture.componentRef.setInput('open', true);

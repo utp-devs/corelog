@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { SessionService } from '@corelog/core';
@@ -26,7 +26,7 @@ function noteDto(extra: Record<string, unknown> = {}): Record<string, unknown> {
 
 function setup() {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
   });
   // A signed-in session: the notes store clears itself when there is none.
   TestBed.inject(SessionService).startSession('token-1');

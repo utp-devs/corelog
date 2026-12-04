@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -14,7 +14,11 @@ describe('TwoFactorStore', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     store = TestBed.inject(TwoFactorStore);
     http = TestBed.inject(HttpTestingController);
@@ -124,7 +128,11 @@ describe('AuthStore two-step sign-in', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     auth = TestBed.inject(AuthStore);
     http = TestBed.inject(HttpTestingController);

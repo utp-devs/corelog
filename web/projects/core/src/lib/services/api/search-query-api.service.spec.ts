@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -13,7 +13,11 @@ describe('SearchQueryApiService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     api = TestBed.inject(SearchQueryApiService);
     http = TestBed.inject(HttpTestingController);
@@ -113,7 +117,11 @@ describe('search results', () => {
 
   it('asks for every kind and returns the counts', () => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     let counts = {};
@@ -130,7 +138,11 @@ describe('search results', () => {
 describe('VersionApiService', () => {
   it('releases moving the unresolved issues and maps the result', () => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     const http = TestBed.inject(HttpTestingController);
     let moved = 0;

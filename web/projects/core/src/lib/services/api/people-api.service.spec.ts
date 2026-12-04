@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -7,7 +7,7 @@ import { PeopleApiService } from './people-api.service';
 
 function setup(): { service: PeopleApiService; http: HttpTestingController } {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
   });
   return {
     service: TestBed.inject(PeopleApiService),

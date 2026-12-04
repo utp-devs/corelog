@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { provideCorelogTesting } from '../../testing';
@@ -16,7 +16,7 @@ describe('session reset', () => {
 
   it('clears the active organization and the stores that depend on it when the session ends', () => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideCorelogDomain()],
+      providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideCorelogDomain()],
     });
     const session = TestBed.inject(SessionService);
     session.startSession('token-1');
@@ -41,7 +41,7 @@ describe('session reset', () => {
 
   it('exposes the active organization through the organization id provider token', () => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideCorelogDomain()],
+      providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideCorelogDomain()],
     });
     TestBed.inject(SessionService).startSession('token-1');
     const org = TestBed.inject(OrganizationStore);

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ConfirmModal } from './confirm-modal';
@@ -11,6 +11,7 @@ function buttonNamed(name: string): HTMLButtonElement | undefined {
 
 @Component({
   imports: [ConfirmModal],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-confirm-modal
       [open]="open()"

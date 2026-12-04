@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { MenuItem } from 'primeng/api';
@@ -170,6 +170,7 @@ describe('CorelogPreset', () => {
 @Component({
   selector: 'app-theme-host',
   imports: [ButtonModule, InputTextModule, DialogModule, MenuModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p-button label="Guardar" />
     <input pInputText aria-label="Nombre" />

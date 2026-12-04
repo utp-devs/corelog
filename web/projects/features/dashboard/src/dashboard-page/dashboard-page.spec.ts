@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -52,7 +52,7 @@ async function setup(params: Record<string, string> = { id: 'd-1' }, dto = dashb
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(),
+      provideHttpClient(withXhr()),
       provideHttpClientTesting(),
       { provide: SessionService, useValue: { isAuthenticated: signal(true).asReadonly() } },
       { provide: AuthStore, useValue: { displayName: signal('Ana Torres') } },
@@ -121,7 +121,7 @@ describe('DashboardPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideCorelogTesting(),
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: SessionService, useValue: { isAuthenticated: signal(true).asReadonly() } },
         { provide: AuthStore, useValue: { displayName: signal('Ana') } },

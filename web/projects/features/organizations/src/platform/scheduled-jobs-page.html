@@ -59,7 +59,9 @@
     </ng-template>
     <ng-template appDataTableCell="schedule" let-row>{{ schedule(row) }}</ng-template>
     <ng-template appDataTableCell="started" let-row>
-      <span [attr.title]="exact(row.lastRun?.startedAt)">{{ ago(row.lastRun?.startedAt) }}</span>
+      <span [attr.title]="exact($safeNavigationMigration(row.lastRun?.startedAt))">{{
+        ago($safeNavigationMigration(row.lastRun?.startedAt))
+      }}</span>
     </ng-template>
     <ng-template appDataTableCell="duration" let-row>{{ duration(row) }}</ng-template>
     <ng-template appDataTableCell="success" let-row>

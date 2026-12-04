@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject, of, throwError } from 'rxjs';
@@ -59,7 +59,7 @@ function setup(view: BoardView = viewOf()): { store: BoardViewStore; api: Fake }
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(),
+      provideHttpClient(withXhr()),
       provideHttpClientTesting(),
       { provide: BoardV2ApiService, useValue: api },
     ],

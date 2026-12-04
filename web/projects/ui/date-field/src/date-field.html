@@ -15,6 +15,7 @@
   [invalid]="invalid()"
   [disabled]="isDisabled()"
   [ngModel]="date()"
+  [ngModelOptions]="{ standalone: true }"
   (ngModelChange)="onDateChange($event)"
   (onBlur)="onBlur()"
   (onClose)="closed.emit()"

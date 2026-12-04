@@ -3,6 +3,7 @@
   [suggestions]="options()"
   optionLabel="label"
   [ngModel]="selectedOption()"
+  [ngModelOptions]="{ standalone: true }"
   (ngModelChange)="onPick($event)"
   (completeMethod)="search($event.query)"
   [dropdown]="true"

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
@@ -6,6 +6,7 @@ import { TeamTile } from './team-tile';
 
 @Component({
   imports: [TeamTile],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-team-tile [id]="id" [name]="name" [color]="color" size="lg" />`,
 })
 class Host {

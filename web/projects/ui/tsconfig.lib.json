@@ -4,9 +4,17 @@
     "outDir": "../../out-tsc/lib",
     "declaration": true,
     "declarationMap": true,
-    "paths": { "@corelog/core": ["dist/core"] },
+    "paths": { "@corelog/core": ["../../dist/core"] },
     "types": []
   },
   "include": ["src/**/*.ts", "**/src/**/*.ts"],
-  "exclude": ["**/*.spec.ts"]
+  "exclude": ["**/*.spec.ts"],
+  "angularCompilerOptions": {
+    "extendedDiagnostics": {
+      "checks": {
+        "nullishCoalescingNotNullable": "suppress",
+        "optionalChainNotNullable": "suppress"
+      }
+    }
+  }
 }

@@ -5,7 +5,6 @@ export * from './lib/config/corelog-providers';
 export * from './lib/config/http-context';
 export * from './lib/config/issue-paths';
 export * from './lib/config/navigation';
-export * from './lib/config/primeng-autofocus';
 export * from './lib/config/project-nav';
 export * from './lib/config/project-paths';
 export * from './lib/config/theme';

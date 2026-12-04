@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { buildScale, dayNumber } from '@corelog/core';
 
@@ -21,6 +21,7 @@ function row(id: string, start: string | null, end: string | null): TimelineRow 
 
 @Component({
   imports: [Timeline],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-timeline
       [rows]="rows()"

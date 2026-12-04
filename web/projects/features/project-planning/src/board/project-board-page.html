@@ -265,7 +265,11 @@
 
     <app-transition-runner
       [issueId]="store.inputRequest()?.cardId ?? ''"
-      [context]="inputCard()?.key + ' ' + inputCard()?.summary"
+      [context]="
+        $safeNavigationMigration(inputCard()?.key) +
+        ' ' +
+        $safeNavigationMigration(inputCard()?.summary)
+      "
       (finished)="onTransitionFinished()"
       (failed)="onTransitionClosed()"
       (cancelled)="onTransitionClosed()"

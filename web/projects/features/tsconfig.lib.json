@@ -5,11 +5,19 @@
     "declaration": true,
     "declarationMap": true,
     "paths": {
-      "@corelog/core": ["dist/core"],
-      "@corelog/ui/*": ["dist/ui/*"]
+      "@corelog/core": ["../../dist/core"],
+      "@corelog/ui/*": ["../../dist/ui/*"]
     },
     "types": []
   },
   "include": ["**/src/**/*.ts"],
-  "exclude": ["**/*.spec.ts"]
+  "exclude": ["**/*.spec.ts"],
+  "angularCompilerOptions": {
+    "extendedDiagnostics": {
+      "checks": {
+        "nullishCoalescingNotNullable": "suppress",
+        "optionalChainNotNullable": "suppress"
+      }
+    }
+  }
 }

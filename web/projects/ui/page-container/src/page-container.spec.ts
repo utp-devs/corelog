@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PageContainer, PageSidebar, PageVariant } from './page-container';
@@ -25,6 +25,7 @@ function mockViewport(narrow: boolean): () => void {
 
 @Component({
   imports: [PageContainer, PageSidebar],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-page-container
       [variant]="variant()"

@@ -202,7 +202,9 @@
       [open]="deleteTarget() !== null"
       title="Eliminar sprint"
       [description]="
-        'Se elimina «' + deleteTarget()?.name + '». Sus incidencias vuelven al backlog.'
+        'Se elimina «' +
+        $safeNavigationMigration(deleteTarget()?.name) +
+        '». Sus incidencias vuelven al backlog.'
       "
       confirmText="Eliminar sprint"
       [danger]="true"

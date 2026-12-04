@@ -23,6 +23,7 @@
   [disabled]="isDisabled()"
   [attr.title]="reason()"
   [ngModel]="value()"
+  [ngModelOptions]="{ standalone: true }"
   (ngModelChange)="onValueChange($event)"
   (onBlur)="onBlur()"
 >

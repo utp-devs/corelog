@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -21,7 +21,7 @@ function setup(): { service: AvatarUrlService; http: HttpTestingController } {
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(withInterceptors([errorInterceptor])),
+      provideHttpClient(withXhr(), withInterceptors([errorInterceptor])),
       provideHttpClientTesting(),
     ],
   });

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,6 +9,7 @@ import { provideUnsavedChangesDialog } from './unsaved-changes-prompt';
 
 @Component({
   imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p>Formulario</p>
     <a routerLink="/destino">Ir al destino</a>
@@ -23,12 +24,14 @@ class FormScreen {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<p>Destino</p>`,
 })
 class DestinoScreen {}
 
 @Component({
   imports: [RouterLink],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p>Formulario</p>
     <a routerLink="/destino">Ir al destino</a>

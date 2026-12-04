@@ -102,7 +102,7 @@
 @if (single(); as issue) {
   <app-transition-runner
     [issueId]="issue.id"
-    [expectedStatusId]="issue.workflowStatus?.id"
+    [expectedStatusId]="$safeNavigationMigration(issue.workflowStatus?.id)"
     [context]="issue.key + ' · ' + issue.summary"
     [currentAssigneeId]="issue.assigneeId"
     (finished)="onFinished()"

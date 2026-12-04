@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ORG_ID, projectOf, projectTestEnvironment } from '../testing/projects-test-kit';
 import { ProjectWorkspace } from './project-workspace';
 
-@Component({ template: '<p>Tablero</p>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, template: '<p>Tablero</p>' })
 class BoardStub {}
 
 const ROUTES = [
