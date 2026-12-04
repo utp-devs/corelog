@@ -108,7 +108,9 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           printf "%s" "$GHCR_TOKEN" | ssh vps "docker login ghcr.io -u $GHCR_USER --password-stdin"
-          ssh vps "cd /opt/corelog && export IMAGE_TAG=$IMAGE_TAG && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f && docker logout ghcr.io"
+          # Only the images this repository publishes are pulled with its token. Other layers (services, docs)
+          # ship through their own pipelines and their images are already on the server; up fetches missing ones.
+          ssh vps "cd /opt/corelog && export IMAGE_TAG=$IMAGE_TAG && docker compose pull api ui && docker compose up -d --remove-orphans && docker image prune -f && docker logout ghcr.io"
 
       - name: Verify deployment
         run: |
