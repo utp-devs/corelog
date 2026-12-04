@@ -28,7 +28,7 @@ func TestQueueGroupTakesTurnsOnBacklog(t *testing.T) {
 	t.Cleanup(func() { _ = bus.Close() })
 
 	const n = 40
-	for i := 0; i < n; i++ {
+	for i := range n {
 		msg := eventbus.Message{ID: fmt.Sprintf("b-%d", i), Type: "t", Subject: "s", Payload: []byte("{}")}
 		if err := bus.Publish(context.Background(), msg); err != nil {
 			t.Fatalf("publish %s: %v", msg.ID, err)
