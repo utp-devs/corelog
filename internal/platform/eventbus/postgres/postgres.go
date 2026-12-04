@@ -21,6 +21,8 @@
 //   - Publish is not part of the caller's transaction; it uses the bus handle.
 //   - The advisory lock needs one PostgreSQL session, so run it on a session-mode
 //     connection behind PgBouncer.
+//   - A queue-group member waiting for its turn holds a connection for up to one
+//     poll interval.
 package postgres
 
 import (
@@ -32,6 +34,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/jhonsferg/corelog/internal/platform/eventbus"
@@ -40,6 +43,8 @@ import (
 const (
 	cursorPrefix = "eventbus:"
 	lockTimeout  = 10 * time.Second
+	// lockNotAvailable is the SQLSTATE of a lock wait that hit lock_timeout.
+	lockNotAvailable = "55P03"
 )
 
 // envelope is the JSON stored in domain_events.payload.
@@ -209,6 +214,43 @@ func (s *subscriber) run() {
 
 func lockKey(name string) string { return cursorPrefix + name }
 
+// acquire takes the session lock of the subscription. A member of a queue group that finds it
+// held waits for it, up to one poll interval. PostgreSQL queues lock waiters and a waiter makes
+// the holder's next try fail, so the members take turns even while a backlog keeps the holder
+// polling without pause.
+func (s *subscriber) acquire(ctx context.Context, conn *sqlx.Conn) (bool, error) {
+	key := lockKey(s.sub.Name)
+	var locked bool
+	if err := conn.QueryRowContext(ctx,
+		`SELECT pg_try_advisory_lock(hashtext($1 || ':' || current_schema()))`, key).Scan(&locked); err != nil {
+		return false, fmt.Errorf("try lock: %w", err)
+	}
+	if locked || s.sub.Queue == "" {
+		return locked, nil
+	}
+	timeout := fmt.Sprintf("%dms", max(s.opts.PollInterval.Milliseconds(), 1))
+	if _, err := conn.ExecContext(ctx, `SELECT set_config('lock_timeout', $1, false)`, timeout); err != nil {
+		return false, fmt.Errorf("set lock timeout: %w", err)
+	}
+	_, err := conn.ExecContext(ctx, `SELECT pg_advisory_lock(hashtext($1 || ':' || current_schema()))`, key)
+	locked = err == nil
+	// The connection goes back to the pool, so the session setting must not outlive this wait.
+	if _, rerr := conn.ExecContext(context.WithoutCancel(ctx), `RESET lock_timeout`); rerr != nil {
+		if locked {
+			s.unlock(conn)
+		}
+		return false, fmt.Errorf("reset lock timeout: %w", rerr)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == lockNotAvailable {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("wait for lock: %w", err)
+	}
+	return true, nil
+}
+
 // poll handles one batch and returns how many messages were acknowledged.
 func (s *subscriber) poll() (int, error) {
 	if time.Now().Before(s.retryAt) {
@@ -221,13 +263,9 @@ func (s *subscriber) poll() (int, error) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	var locked bool
-	if err := conn.QueryRowContext(ctx,
-		`SELECT pg_try_advisory_lock(hashtext($1 || ':' || current_schema()))`, lockKey(s.sub.Name)).Scan(&locked); err != nil {
-		return 0, fmt.Errorf("try lock: %w", err)
-	}
-	if !locked {
-		return 0, nil
+	locked, err := s.acquire(ctx, conn)
+	if err != nil || !locked {
+		return 0, err
 	}
 	defer s.unlock(conn)
 
