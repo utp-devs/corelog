@@ -17,6 +17,7 @@
         [showClear]="true"
         [ariaLabel]="label()"
         [ngModel]="draft() || null"
+        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="onSelectChange($event)"
       />
     } @else if (type() === 'date') {
@@ -25,6 +26,7 @@
         [autofocus]="true"
         [ariaLabel]="label()"
         [ngModel]="draft() || null"
+        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="onDateChange($event)"
         (closed)="onDateClosed()"
       />

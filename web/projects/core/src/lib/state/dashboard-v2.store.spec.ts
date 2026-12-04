@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -30,7 +30,7 @@ function dto(id: string, overrides: Record<string, unknown> = {}) {
 
 function setup() {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
   });
   return {
     store: TestBed.inject(DashboardV2Store),

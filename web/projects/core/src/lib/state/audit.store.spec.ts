@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -12,7 +12,11 @@ function row(id: number) {
 describe('AuditStore', () => {
   function setup() {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     return { store: TestBed.inject(AuditStore), backend: TestBed.inject(HttpTestingController) };
   }

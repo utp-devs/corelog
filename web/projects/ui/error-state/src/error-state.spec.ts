@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ErrorState } from './error-state';
 
 @Component({
   imports: [ErrorState],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-error-state
       [message]="message()"

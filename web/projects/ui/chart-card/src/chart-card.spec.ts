@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Chart } from 'chart.js';
 
@@ -14,6 +14,7 @@ const table: ChartTable = {
 
 @Component({
   imports: [ChartCard],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-chart-card
       [title]="title()"
@@ -183,6 +184,7 @@ describe('ChartCard', () => {
 
 @Component({
   imports: [ChartCard],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-chart-card
       title="Informe"

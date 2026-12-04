@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { buildRecurrence, NO_RECURRENCE, type RecurrenceSpec } from '@corelog/core';
 
@@ -6,6 +6,7 @@ import { RecurrenceEditor } from './recurrence-editor';
 
 @Component({
   imports: [RecurrenceEditor],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-recurrence-editor [(value)]="spec" startDate="2026-11-25" />`,
 })
 class Host {

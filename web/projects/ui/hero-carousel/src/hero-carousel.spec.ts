@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { HeroCarousel, type HeroSlide } from './hero-carousel';
@@ -11,6 +11,7 @@ const SLIDES: readonly HeroSlide[] = [
 
 @Component({
   imports: [HeroCarousel],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-hero-carousel [slides]="slides" label="Fotos"
     ><h2>Titular</h2></app-hero-carousel
   >`,

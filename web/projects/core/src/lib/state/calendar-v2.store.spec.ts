@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -20,7 +20,11 @@ function dto(kind: string, date: string) {
 describe('CalendarV2Store', () => {
   function setup() {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     return {
       store: TestBed.inject(CalendarV2Store),

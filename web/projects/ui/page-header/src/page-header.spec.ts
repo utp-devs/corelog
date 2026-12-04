@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { PageHeader, PageHeaderActions } from './page-header';
@@ -16,6 +16,7 @@ function create(inputs: { title: string; subtitle?: string }): HTMLElement {
 
 @Component({
   imports: [PageHeader, PageHeaderActions],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-page-header title="Equipos">
       @if (withActions) {

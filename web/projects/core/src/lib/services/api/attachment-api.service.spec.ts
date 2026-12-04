@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { SKIP_ERROR_NOTIFICATION } from '../../config/http-context';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -23,7 +23,11 @@ describe('AttachmentApiService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideCorelogTesting(),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(AttachmentApiService);
     httpMock = TestBed.inject(HttpTestingController);

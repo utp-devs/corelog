@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -49,7 +49,7 @@ function setup(canEdit = true) {
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(),
+      provideHttpClient(withXhr()),
       provideHttpClientTesting(),
       { provide: SessionService, useValue: { isAuthenticated: signal(true).asReadonly() } },
       {

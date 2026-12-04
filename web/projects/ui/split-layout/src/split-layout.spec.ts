@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SplitLayout, SplitSideWidth } from './split-layout';
@@ -25,6 +25,7 @@ function mockViewport(narrow: boolean): () => void {
 
 @Component({
   imports: [SplitLayout],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-split-layout [sideWidth]="width()" [sideLabel]="label()">
       <p appSplitMain>Incidencia ABC-1</p>

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,10 +10,18 @@ import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vite
 import { projectOf, setupIssues, issueOf } from '../testing/issue-test-kit';
 import { NewIssuePage } from './new-issue-page';
 
-@Component({ selector: 'app-list-stub', template: '<p>Listado de incidencias</p>' })
+@Component({
+  selector: 'app-list-stub',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '<p>Listado de incidencias</p>',
+})
 class ListStub {}
 
-@Component({ selector: 'app-detail-stub', template: '<p>Detalle de la incidencia</p>' })
+@Component({
+  selector: 'app-detail-stub',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '<p>Detalle de la incidencia</p>',
+})
 class DetailStub {}
 
 const ROUTES: Routes = [

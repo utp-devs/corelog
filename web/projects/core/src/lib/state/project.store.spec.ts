@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -44,7 +44,7 @@ describe('ProjectStore', () => {
     activeOrganization = ORG_ID;
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         provideCorelogTesting(),
         { provide: ORGANIZATION_ID_PROVIDER, useValue: () => activeOrganization },

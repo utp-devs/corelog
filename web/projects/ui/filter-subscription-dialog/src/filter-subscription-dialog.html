@@ -16,6 +16,7 @@
         appendTo="body"
         [options]="frequencies"
         [ngModel]="frequency()"
+        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="frequency.set($event)"
       />
     </label>
@@ -30,6 +31,7 @@
           appendTo="body"
           [options]="weekdays"
           [ngModel]="weekday()"
+          [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="weekday.set($event)"
         />
       </label>
@@ -44,6 +46,7 @@
         appendTo="body"
         [options]="hours"
         [ngModel]="hour()"
+        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="hour.set($event)"
       />
     </label>
@@ -58,6 +61,7 @@
         [filter]="true"
         [options]="zones()"
         [ngModel]="timezone()"
+        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="timezone.set($event)"
       />
     </label>

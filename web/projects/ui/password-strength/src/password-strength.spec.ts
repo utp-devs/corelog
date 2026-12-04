@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { PasswordStrength } from './password-strength';
 
 @Component({
   imports: [PasswordStrength],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-password-strength [password]="password()" />`,
 })
 class StrengthHost {

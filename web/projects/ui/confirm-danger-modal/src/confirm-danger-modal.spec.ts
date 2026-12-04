@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ConfirmDangerModal } from './confirm-danger-modal';
@@ -20,6 +20,7 @@ function fieldLabelled(pattern: RegExp): HTMLInputElement | null {
 
 @Component({
   imports: [ConfirmDangerModal],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-confirm-danger-modal
       [open]="true"

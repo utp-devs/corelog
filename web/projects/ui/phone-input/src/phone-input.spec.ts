@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { CountryStore, type Country, type PhoneValue } from '@corelog/core';
@@ -20,6 +20,7 @@ const COUNTRIES: Country[] = [
 
 @Component({
   imports: [PhoneInput, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-phone-input
     inputId="phone"
     ariaLabel="Teléfono"

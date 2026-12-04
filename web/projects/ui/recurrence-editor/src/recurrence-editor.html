@@ -5,6 +5,7 @@
       ariaLabel="Repetición"
       [options]="frequencies"
       [ngModel]="value().freq"
+      [ngModelOptions]="{ standalone: true }"
       (ngModelChange)="setFrequency($event)"
     />
     @if (repeats()) {
@@ -91,6 +92,7 @@
           [showClear]="false"
           [disabled]="endKind() !== 'until'"
           [ngModel]="untilDate()"
+          [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="setUntil($event)"
         />
       </label>

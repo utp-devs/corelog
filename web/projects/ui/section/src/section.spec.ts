@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Section, SectionActions, SectionFooter, SectionHeadingLevel } from './section';
 
 @Component({
   imports: [Section, SectionActions, SectionFooter],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-section
       [title]="title()"

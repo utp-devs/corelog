@@ -223,7 +223,7 @@
         </div>
         <app-transition-runner
           [issueId]="selected.id"
-          [expectedStatusId]="selected.workflowStatus?.id"
+          [expectedStatusId]="$safeNavigationMigration(selected.workflowStatus?.id)"
           [context]="selected.key + ' · ' + selected.summary"
           [currentAssigneeId]="selected.assigneeId"
           (busyChange)="transitionBusy.set($event)"

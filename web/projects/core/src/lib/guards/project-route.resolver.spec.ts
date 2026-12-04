@@ -1,6 +1,6 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,7 +14,7 @@ const ORG_ID = '00000000-0000-4000-8000-0000000000aa';
 const BASE = '/api/v1';
 const PROJECT_UUID = '0f0e0d0c-0b0a-4908-8706-050403020100';
 
-@Component({ template: '<p>board</p>' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, template: '<p>board</p>' })
 class BoardStub {}
 
 function projectDto(): Record<string, unknown> {
@@ -40,7 +40,7 @@ describe('projectRouteResolver', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         provideCorelogTesting(),
         { provide: ORGANIZATION_ID_PROVIDER, useValue: () => ORG_ID },

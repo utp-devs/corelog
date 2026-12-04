@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -6,6 +6,7 @@ import { ErrorPage, type ErrorPageVariant } from './error-page';
 
 @Component({
   imports: [ErrorPage],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-error-page
       [variant]="variant()"

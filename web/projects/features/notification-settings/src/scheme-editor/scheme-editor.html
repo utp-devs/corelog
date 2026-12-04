@@ -3,8 +3,8 @@
     <app-loading-skeleton variant="table" [rows]="6" />
   } @else if (store.status() === 'error') {
     <app-error-state
-      [status]="store.error()?.status"
-      [message]="store.error()?.message"
+      [status]="$safeNavigationMigration(store.error()?.status)"
+      [message]="$safeNavigationMigration(store.error()?.message)"
       [canRetry]="true"
       (retry)="reload()"
     />

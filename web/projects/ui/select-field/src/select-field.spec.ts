@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -10,6 +10,7 @@ function optionsOf(count: number): SelectFieldOption[] {
 
 @Component({
   imports: [SelectField, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-select-field
     ariaLabel="Rol"
     [formControl]="control"

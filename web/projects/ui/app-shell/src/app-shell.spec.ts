@@ -1,4 +1,4 @@
-import { Component, inject, signal, type Type } from '@angular/core';
+import { Component, inject, signal, type Type, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -77,13 +77,18 @@ function setViewport(width: number): void {
   }) as typeof window.matchMedia;
 }
 
-@Component({ selector: 'app-route-page', template: '<p>{{ text }}</p>' })
+@Component({
+  selector: 'app-route-page',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '<p>{{ text }}</p>',
+})
 class RoutePage {
   readonly text = inject(ActivatedRoute).snapshot.data['text'] as string;
 }
 
 @Component({
   imports: [AppShell],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-shell [org]="org" [canCreate]="true" [docsUrl]="docsUrl" />`,
 })
 class PlainHost {
@@ -93,6 +98,7 @@ class PlainHost {
 
 @Component({
   imports: [AppShell],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-shell [org]="acme" [canCreate]="true" />`,
 })
 class OrgHost {
@@ -101,6 +107,7 @@ class OrgHost {
 
 @Component({
   imports: [AppShell, AppShellOrgSwitcher],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-shell [org]="acme" [canCreate]="true"
     ><span appShellOrgSwitcher>Switcher real</span></app-shell
   >`,

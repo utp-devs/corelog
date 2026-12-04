@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CurrentProjectStore, OrganizationStore, WorkflowStore } from '@corelog/core';
@@ -53,7 +53,7 @@ function mount(canManage: boolean): {
   http: HttpTestingController;
 } {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
   });
   const current = TestBed.inject(CurrentProjectStore);
   vi.spyOn(current, 'projectId').mockReturnValue('p1');

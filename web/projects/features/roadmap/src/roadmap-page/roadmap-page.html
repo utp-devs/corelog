@@ -14,7 +14,7 @@
 
   @if (failed()) {
     <app-error-state
-      [status]="store.roadmap.error()?.status"
+      [status]="$safeNavigationMigration(store.roadmap.error()?.status)"
       [message]="store.errorMessage() ?? ''"
       [canRetry]="true"
       (retry)="retry()"

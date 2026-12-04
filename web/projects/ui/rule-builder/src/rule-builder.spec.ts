@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AutomationRuleDraft } from '@corelog/core';
 
@@ -7,6 +7,7 @@ import { emptyRule } from './rule-logic';
 
 @Component({
   imports: [RuleBuilder],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-rule-builder
     [rule]="rule()"
     (ruleChange)="rule.set($event)"
