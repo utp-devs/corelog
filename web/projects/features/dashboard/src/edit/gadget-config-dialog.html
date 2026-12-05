@@ -1,7 +1,7 @@
 <app-dialog
   size="md"
   [heading]="heading()"
-  [subtitle]="$safeNavigationMigration(definition()?.description)"
+  [subtitle]="definition()?.description"
   [open]="open()"
   (closeRequested)="closeRequested.emit()"
 >

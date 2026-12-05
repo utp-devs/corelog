@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -25,11 +25,7 @@ describe('FavoritesStore', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(withXhr()),
-        provideHttpClientTesting(),
-        provideCorelogTesting(),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideCorelogTesting()],
     });
     store = TestBed.inject(FavoritesStore);
     backend = TestBed.inject(HttpTestingController);

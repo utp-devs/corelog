@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Toolbar, ToolbarLeft, ToolbarRight, ToolbarSecondary } from './toolbar';
@@ -25,7 +25,6 @@ function mockViewport(narrow: boolean): () => void {
 
 @Component({
   imports: [Toolbar, ToolbarLeft, ToolbarRight, ToolbarSecondary],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-toolbar [sticky]="sticky()">
       @if (showLeft()) {

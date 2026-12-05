@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { StatTile } from './stat-tile';
 
 @Component({
   imports: [StatTile],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-stat-tile label="Abiertas" [value]="value()" [hint]="hint()" />`,
 })
 class Host {

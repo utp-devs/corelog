@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { LegalStore, type ConsentRef, type LegalDocument } from '@corelog/core';
@@ -18,7 +18,6 @@ const DOC: LegalDocument = {
 
 @Component({
   imports: [LegalDocumentDialog],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-legal-document-dialog
     [slug]="slug()"
     [acceptable]="acceptable()"

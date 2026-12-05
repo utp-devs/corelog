@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { NoteTagsInput } from './note-tags-input';
 
 @Component({
   imports: [NoteTagsInput],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<app-note-tags-input [(tags)]="tags" [suggestions]="suggestions" />',
 })
 class Host {

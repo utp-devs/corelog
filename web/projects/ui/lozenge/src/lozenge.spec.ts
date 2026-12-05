@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
@@ -6,7 +6,6 @@ import { Lozenge, LozengeCategory, LozengeTone } from './lozenge';
 
 @Component({
   imports: [Lozenge],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-lozenge [category]="category" [tone]="tone">{{ text }}</app-lozenge>`,
 })
 class LozengeHost {

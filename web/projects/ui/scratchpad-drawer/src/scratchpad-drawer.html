@@ -17,7 +17,6 @@
       [fluid]="true"
       [maxlength]="maxLength"
       [ngModel]="draft()"
-      [ngModelOptions]="{ standalone: true }"
       (ngModelChange)="draft.set($event)"
       (keydown)="onKeydown($event)"
     ></textarea>

@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FieldControl, FieldRow } from './field-row';
 
 @Component({
   imports: [FieldRow, FieldControl],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-field-row label="Nombre">
       <input appFieldControl type="text" />
@@ -104,7 +103,6 @@ describe('FieldRow', () => {
 
 @Component({
   imports: [FieldRow, FieldControl, ReactiveFormsModule],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-field-row
       label="Título"

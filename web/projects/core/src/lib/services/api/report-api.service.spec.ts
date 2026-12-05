@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -7,7 +7,7 @@ import { ReportApiService, reportParams } from './report-api.service';
 
 function setup(): { service: ReportApiService; backend: HttpTestingController } {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
   });
   return {
     service: TestBed.inject(ReportApiService),

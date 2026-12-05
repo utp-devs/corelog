@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { EmptyIllustration, type EmptyIllustrationKind } from './empty-illustration';
 
 @Component({
   imports: [EmptyIllustration],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-empty-illustration [kind]="kind()" data-testid="illustration" />`,
 })
 class Host {

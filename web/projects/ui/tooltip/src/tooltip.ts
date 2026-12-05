@@ -2,13 +2,11 @@ import {
   DOCUMENT,
   Directive,
   ElementRef,
-  type Signal,
   booleanAttribute,
-  computed,
+  effect,
   inject,
   input,
 } from '@angular/core';
-import type { TooltipOptions } from 'primeng/api';
 import { Tooltip } from 'primeng/tooltip';
 
 /** Pause before the tooltip appears, in milliseconds. */
@@ -42,18 +40,21 @@ export class AppTooltip {
   constructor() {
     const coarse =
       inject(DOCUMENT).defaultView?.matchMedia?.(COARSE_POINTER_QUERY).matches ?? false;
-    // PrimeNG reads its options input when it binds the host listeners and on every change, so the
-    // defaults go in through that input. An explicit appTooltipPosition still wins over 'bottom'.
-    const options = computed<TooltipOptions>(() => ({
+    this.primeTooltip.setOption({
       tooltipEvent: 'both',
-      tooltipPosition: this.primeTooltip.tooltipPosition() ?? 'bottom',
+      tooltipPosition: 'bottom',
       showDelay: TOOLTIP_DELAY_MS,
       hideOnEscape: true,
-      disabled: this.appTooltipDisabled() || coarse,
-    }));
-    (this.primeTooltip as { tooltipOptions: Signal<TooltipOptions | undefined> }).tooltipOptions =
-      options;
+      disabled: coarse,
+    });
+    this.primeTooltip.tooltipPosition = 'bottom';
     this.linkDescription();
+
+    effect(() => {
+      const disabled = this.appTooltipDisabled() || coarse;
+      this.primeTooltip.setOption({ disabled });
+      if (disabled) this.primeTooltip.deactivate();
+    });
   }
 
   /** Points `aria-describedby` at the tooltip element while it exists. */

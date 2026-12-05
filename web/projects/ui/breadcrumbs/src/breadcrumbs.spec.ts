@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -6,7 +6,6 @@ import { Breadcrumbs, BreadcrumbItem } from './breadcrumbs';
 
 @Component({
   imports: [Breadcrumbs],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-breadcrumbs [items]="items()" />`,
 })
 class Host {

@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -8,7 +8,7 @@ import { NotificationSchemeApiService } from './notification-scheme-api.service'
 
 function setup(): { service: NotificationSchemeApiService; backend: HttpTestingController } {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
   });
   return {
     service: TestBed.inject(NotificationSchemeApiService),

@@ -1,6 +1,6 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
@@ -58,7 +58,6 @@ function setViewport(width: number): void {
 
 @Component({
   imports: [TopBar],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ng-template #switcher><span>Switcher real</span></ng-template>
     <app-top-bar
@@ -132,7 +131,7 @@ describe('TopBar', () => {
         { provide: AvatarApiService, useValue: { getAvatar: () => of(null) } },
         { provide: SearchApiService, useValue: { search: () => of([]) } },
         // The create dialog builds its stores when it opens: they need the HTTP stack and the toasts.
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         MessageService,
         { provide: API_URL, useValue: '/api/v1' },
@@ -285,7 +284,7 @@ describe('TopBar responsive layout', () => {
         { provide: AvatarApiService, useValue: { getAvatar: () => of(null) } },
         { provide: SearchApiService, useValue: { search: () => of([]) } },
         // The create dialog builds its stores when it opens: they need the HTTP stack and the toasts.
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         MessageService,
         { provide: API_URL, useValue: '/api/v1' },

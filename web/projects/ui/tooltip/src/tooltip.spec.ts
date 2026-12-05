@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -8,7 +8,6 @@ import { AppTooltip, TOOLTIP_DELAY_MS } from './tooltip';
 
 @Component({
   imports: [AppTooltip],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<button
     type="button"
     class="target"

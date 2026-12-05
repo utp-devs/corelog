@@ -88,6 +88,14 @@ $tool-size: max(var(--cl-space-8), var(--cl-control-h-sm));
     @include c.control-icon;
   }
 
+  &__tool-glyph {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
   &__file {
     @include m.visually-hidden;
   }

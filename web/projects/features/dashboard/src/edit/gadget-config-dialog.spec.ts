@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { GadgetType } from '@corelog/core';
@@ -8,7 +8,7 @@ import { GadgetConfigDialog, GadgetConfigValue } from './gadget-config-dialog';
 
 function render(type: GadgetType, config: Record<string, unknown> = {}, title = '') {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent(GadgetConfigDialog);
   fixture.componentRef.setInput('open', true);

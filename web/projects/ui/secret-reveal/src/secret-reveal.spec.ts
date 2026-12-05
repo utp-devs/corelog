@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SecretReveal } from './secret-reveal';
 
 @Component({
   imports: [SecretReveal],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-secret-reveal [secret]="secret()" label="Token" (dismissed)="onDismiss()" />`,
 })
 class Host {

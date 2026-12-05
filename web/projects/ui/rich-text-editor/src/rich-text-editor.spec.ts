@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -10,7 +10,6 @@ const UID2 = '00000000-0000-4000-8000-000000000002';
 
 @Component({
   imports: [RichTextEditor, ReactiveFormsModule],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-rich-text-editor
       [formControl]="control"

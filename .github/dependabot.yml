@@ -22,6 +22,30 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 3
+    # PrimeNG 22, @primeuix/themes 3, @primeuix/styled 1, @primeuix/utils 0.8 and primeicons 8
+    # moved to the commercial PrimeUI license, which needs a key. These pins keep the last MIT
+    # releases, and PrimeNG 21 limits Angular to 21.
+    ignore:
+      - dependency-name: "primeng"
+        versions: [">=22.0.0"]
+      - dependency-name: "@primeuix/themes"
+        versions: [">=3.0.0"]
+      - dependency-name: "@primeuix/styled"
+        versions: [">=1.0.0"]
+      - dependency-name: "@primeuix/utils"
+        versions: [">=0.8.0"]
+      - dependency-name: "@primeuix/styles"
+        versions: [">=3.0.0"]
+      - dependency-name: "primeicons"
+        versions: [">=8.0.0"]
+      - dependency-name: "@angular/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@angular-devkit/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@angular-eslint/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "ng-packagr"
+        update-types: ["version-update:semver-major"]
     groups:
       web-minor-and-patch:
         patterns:

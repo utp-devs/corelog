@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -21,11 +21,7 @@ describe('SearchStore', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [
-        provideCorelogTesting(),
-        provideHttpClient(withXhr()),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
     });
     store = TestBed.inject(SearchStore);
     httpMock = TestBed.inject(HttpTestingController);

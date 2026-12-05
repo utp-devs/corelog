@@ -5,7 +5,8 @@
       <span
         >Falta indicar una columna para:
         @for (field of missing(); track field.key; let last = $last) {
-          <strong>{{ field.label }}</strong>{{ last ? '.' : ', ' }}
+          <strong>{{ field.label }}</strong
+          >{{ last ? '.' : ', ' }}
         }
       </span>
     </p>

@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { EmptyState } from './empty-state';
 
 @Component({
   imports: [EmptyState],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-empty-state [title]="title()" [description]="description()">
       @if (withAction()) {
