@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ProgressBar } from './progress-bar';
 
 @Component({
   imports: [ProgressBar],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-progress-bar [value]="value()" [label]="label()" />`,
 })
 class Host {

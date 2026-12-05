@@ -1,4 +1,4 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -9,11 +9,7 @@ import { SessionService } from './session.service';
 
 function setup(recorder: LocationRecorder = recordLocation()) {
   TestBed.configureTestingModule({
-    providers: [
-      provideCorelogTesting(recorder),
-      provideHttpClient(withXhr()),
-      provideHttpClientTesting(),
-    ],
+    providers: [provideCorelogTesting(recorder), provideHttpClient(), provideHttpClientTesting()],
   });
   return {
     refresher: TestBed.inject(TokenRefreshService),

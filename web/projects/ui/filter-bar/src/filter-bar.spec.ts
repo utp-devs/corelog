@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { FilterBar, FilterDefinition } from './filter-bar';
@@ -12,7 +12,6 @@ const statusFilter: FilterDefinition = {
 
 @Component({
   imports: [FilterBar],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ng-template #actions><button type="button">Guardar filtro</button></ng-template>
     <app-filter-bar

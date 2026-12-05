@@ -17,7 +17,6 @@
           [required]="item.document.required"
           [error]="errorFor(item.copy, item.document)"
           [ngModel]="isChecked(item.copy.slug)"
-          [ngModelOptions]="{ standalone: true }"
           [disabled]="disabled()"
           (ngModelChange)="toggle(item.copy.slug, $event)"
           (read)="reading.set(item.copy.slug)"

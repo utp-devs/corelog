@@ -72,10 +72,10 @@
 
   @if (fill()) {
     <div class="data-table__area">
-      <ng-container *ngTemplateOutlet="content" />
+      <ng-container *ngTemplateOutlet="body" />
     </div>
   } @else {
-    <ng-container *ngTemplateOutlet="content" />
+    <ng-container *ngTemplateOutlet="body" />
   }
 
   @if (pagination(); as page) {
@@ -96,7 +96,6 @@
           optionValue="value"
           ariaLabel="Elementos por página"
           [ngModel]="page.pageSize"
-          [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="onPageSizeChange($event)"
         />
         <button
@@ -165,7 +164,7 @@
   }
 </ng-template>
 
-<ng-template #content>
+<ng-template #body>
   @if (error(); as message) {
     <div class="data-table__error">
       <app-error-state
@@ -178,14 +177,14 @@
   } @else if (showSkeleton()) {
     <div role="status" aria-busy="true" aria-label="Cargando">
       <p-table [value]="skeletonRows()">
-        <ng-template #header>
+        <ng-template pTemplate="header">
           <tr>
             @for (column of visibleColumns(); track column.key) {
               <th>{{ column.title }}</th>
             }
           </tr>
         </ng-template>
-        <ng-template #body>
+        <ng-template pTemplate="body">
           <tr class="data-table__row">
             @for (column of visibleColumns(); track column.key) {
               <td><span class="data-table__skeleton" aria-hidden="true"></span></td>
@@ -264,7 +263,7 @@
         (scroll)="updateEdges(scroller)"
       >
         <p-table [value]="rows()">
-          <ng-template #header>
+          <ng-template pTemplate="header">
             <tr>
               @if (selectable()) {
                 <th class="data-table__col-select">
@@ -313,7 +312,7 @@
               }
             </tr>
           </ng-template>
-          <ng-template #body let-row let-rowIndex="rowIndex">
+          <ng-template pTemplate="body" let-row let-rowIndex="rowIndex">
             <tr
               class="data-table__row"
               [class.data-table__row--selected]="isSelected(row)"
@@ -360,7 +359,7 @@
               }
             </tr>
           </ng-template>
-          <ng-template #emptymessage>
+          <ng-template pTemplate="emptymessage">
             <tr>
               <td [attr.colspan]="colspan()">
                 @if (!loading()) {

@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SidePanel } from './side-panel';
 
 @Component({
   imports: [SidePanel],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <button id="opener" type="button">Abrir</button>
     <app-side-panel

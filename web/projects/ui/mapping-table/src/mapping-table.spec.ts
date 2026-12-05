@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { assignField, fieldByColumn, missingRequired, pruneMapping } from './mapping';
@@ -33,7 +33,6 @@ describe('mapping helpers', () => {
 
 @Component({
   imports: [MappingTable],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-mapping-table [columns]="columns" [sampleRows]="rows" [(mapping)]="mapping" />`,
 })
 class Host {

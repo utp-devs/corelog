@@ -1,11 +1,10 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { CardGrid } from './card-grid';
 
 @Component({
   imports: [CardGrid],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-card-grid [minCardWidth]="min()" [ariaLabel]="label()" [fill]="fill()">
       <article>Equipo A</article>

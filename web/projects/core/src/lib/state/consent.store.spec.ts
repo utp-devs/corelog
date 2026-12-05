@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -24,7 +24,7 @@ function setup(): HttpTestingController {
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(withXhr(), withInterceptors([authInterceptor, errorInterceptor])),
+      provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
       provideHttpClientTesting(),
     ],
   });

@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { IssueResolver } from '@corelog/core';
@@ -64,7 +64,6 @@ function expectInert(container: HTMLElement) {
 
 @Component({
   imports: [RichTextView],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-rich-text-view
       [value]="value()"

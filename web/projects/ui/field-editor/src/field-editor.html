@@ -35,7 +35,6 @@
         [invalid]="invalid()"
         [disabled]="disabled()"
         [ngModel]="draft()"
-        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="commitValue($event)"
       />
     }
@@ -60,7 +59,6 @@
         [invalid]="invalid()"
         [disabled]="disabled()"
         [ngModel]="draft()"
-        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="commitValue($event)"
       />
     }
@@ -77,7 +75,6 @@
         [invalid]="invalid()"
         [disabled]="disabled()"
         [ngModel]="draft()"
-        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="commitValue($event)"
       />
     }
@@ -88,7 +85,6 @@
         [ariaLabel]="label()"
         [disabled]="disabled()"
         [ngModel]="draft() === true"
-        [ngModelOptions]="{ standalone: true }"
         (ngModelChange)="commitValue($event)"
       />
     }

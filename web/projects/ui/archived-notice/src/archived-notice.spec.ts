@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Project, ProjectStore } from '@corelog/core';
 import { provideCorelogTesting } from '@corelog/core/testing';
@@ -9,7 +9,6 @@ import { ArchivedNotice } from './archived-notice';
 
 @Component({
   imports: [ArchivedNotice],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-archived-notice
       [archived]="archived()"

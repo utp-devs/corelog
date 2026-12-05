@@ -19,7 +19,6 @@
             [after]="'(versión ' + item.version + ')'"
             [required]="true"
             [ngModel]="isTicked(item.slug)"
-            [ngModelOptions]="{ standalone: true }"
             (ngModelChange)="toggle(item.slug, $event)"
             (read)="reading.set(item.slug)"
           />

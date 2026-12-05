@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
@@ -6,7 +6,6 @@ import { AuthControl, AuthField } from './auth-field';
 
 @Component({
   imports: [AuthField, AuthControl, ReactiveFormsModule],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <app-auth-field
       label="Correo electrónico"

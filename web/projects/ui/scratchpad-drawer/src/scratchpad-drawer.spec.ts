@@ -1,6 +1,6 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { SessionService } from '@corelog/core';
@@ -28,7 +28,6 @@ function dto(id: string, extra: Record<string, unknown> = {}): Record<string, un
 
 @Component({
   imports: [ScratchpadDrawer],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<app-scratchpad-drawer [(open)]="open" />',
 })
 class Host {
@@ -41,7 +40,7 @@ async function openDrawer(): Promise<{
   backend: HttpTestingController;
 }> {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
   });
   // A signed-in session: the notes store clears itself when there is none.
   TestBed.inject(SessionService).startSession('token-1');

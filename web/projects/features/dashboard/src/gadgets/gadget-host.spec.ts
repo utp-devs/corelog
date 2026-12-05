@@ -1,6 +1,6 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DashboardGadget, SessionService } from '@corelog/core';
 import { provideCorelogTesting } from '@corelog/core/testing';
@@ -15,7 +15,6 @@ function gadgetOf(type: DashboardGadget['type'], config = {}): DashboardGadget {
 
 @Component({
   imports: [GadgetHost],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-gadget-host
     dashboardId="d-1"
     [gadget]="gadget()"
@@ -43,7 +42,7 @@ function setup() {
     imports: [Host],
     providers: [
       provideCorelogTesting(),
-      provideHttpClient(withXhr()),
+      provideHttpClient(),
       provideHttpClientTesting(),
       { provide: SessionService, useValue: { isAuthenticated: signal(true).asReadonly() } },
     ],

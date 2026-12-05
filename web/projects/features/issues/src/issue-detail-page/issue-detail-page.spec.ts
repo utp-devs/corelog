@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -18,11 +18,7 @@ import {
 } from '../testing/issue-test-kit';
 import { IssueDetailPage } from './issue-detail-page';
 
-@Component({
-  selector: 'app-list-stub',
-  changeDetection: ChangeDetectionStrategy.Eager,
-  template: '<p>Listado de incidencias</p>',
-})
+@Component({ selector: 'app-list-stub', template: '<p>Listado de incidencias</p>' })
 class ListStub {}
 
 const ROUTES: Routes = [

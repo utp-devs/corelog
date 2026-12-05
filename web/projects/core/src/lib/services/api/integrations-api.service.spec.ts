@@ -1,4 +1,4 @@
-import { HttpHeaders, provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -10,7 +10,7 @@ import { WebhookApiService } from './webhook-api.service';
 
 function setup(): HttpTestingController {
   TestBed.configureTestingModule({
-    providers: [provideCorelogTesting(), provideHttpClient(withXhr()), provideHttpClientTesting()],
+    providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
   });
   return TestBed.inject(HttpTestingController);
 }

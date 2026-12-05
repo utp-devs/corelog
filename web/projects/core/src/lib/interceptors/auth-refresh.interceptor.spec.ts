@@ -1,4 +1,4 @@
-import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -15,10 +15,7 @@ function setup(recorder: LocationRecorder = recordLocation()) {
   TestBed.configureTestingModule({
     providers: [
       provideCorelogTesting(recorder),
-      provideHttpClient(
-        withXhr(),
-        withInterceptors([loadingInterceptor, errorInterceptor, authInterceptor]),
-      ),
+      provideHttpClient(withInterceptors([loadingInterceptor, errorInterceptor, authInterceptor])),
       provideHttpClientTesting(),
     ],
   });

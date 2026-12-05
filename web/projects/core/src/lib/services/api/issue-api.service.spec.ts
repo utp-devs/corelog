@@ -1,7 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Observable } from 'rxjs';
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 
 import { SKIP_ERROR_NOTIFICATION } from '../../config/http-context';
 import { provideCorelogTesting } from '../../../testing';
@@ -42,11 +42,7 @@ describe('IssueApiService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideCorelogTesting(),
-        provideHttpClient(withXhr()),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideCorelogTesting(), provideHttpClient(), provideHttpClientTesting()],
     });
     service = TestBed.inject(IssueApiService);
     httpMock = TestBed.inject(HttpTestingController);

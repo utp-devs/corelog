@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { NoteColor } from '@corelog/core';
 
@@ -6,7 +6,6 @@ import { NoteColorPalette } from './note-color-palette';
 
 @Component({
   imports: [NoteColorPalette],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: '<app-note-color-palette [(value)]="color" />',
 })
 class Host {

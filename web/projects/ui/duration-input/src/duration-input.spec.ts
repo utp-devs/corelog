@@ -1,12 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { Component } from '@angular/core';
 
 import { DurationInput } from './duration-input';
 
 @Component({
   imports: [DurationInput, ReactiveFormsModule],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-duration-input ariaLabel="Tiempo" [formControl]="control" />`,
 })
 class Host {

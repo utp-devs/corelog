@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -34,7 +34,7 @@ describe('ProjectApiService', () => {
     activeOrganization = ORG_ID;
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withXhr()),
+        provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ORGANIZATION_ID_PROVIDER, useValue: () => activeOrganization },
       ],

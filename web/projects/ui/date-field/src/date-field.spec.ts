@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -7,7 +7,6 @@ import { parseIsoDate, toIsoDate } from './date-value';
 
 @Component({
   imports: [DateField, ReactiveFormsModule],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-date-field
     inputId="due"
     ariaLabel="Fecha de inicio"

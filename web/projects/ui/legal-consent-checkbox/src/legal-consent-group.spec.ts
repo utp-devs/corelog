@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { provideRouter } from '@angular/router';
@@ -22,7 +22,6 @@ const DOCS: LegalDocumentSummary[] = [
 
 @Component({
   imports: [LegalConsentGroup, ReactiveFormsModule],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<app-legal-consent-group
     [formControl]="control"
     [showErrors]="showErrors()"

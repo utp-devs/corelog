@@ -1,4 +1,4 @@
-import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { BulkAction } from '@corelog/ui/bulk-bar';
@@ -26,7 +26,6 @@ const columns: DataTableColumn[] = [
 
 @Component({
   imports: [DataTable],
-  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ng-template #mobile let-row
       ><span>Tarjeta {{ row.title }}</span></ng-template
