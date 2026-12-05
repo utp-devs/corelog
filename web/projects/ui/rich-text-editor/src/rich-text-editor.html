@@ -20,7 +20,20 @@
                 [disabled]="toolDisabled(btn.action)"
                 (click)="runTool(btn.action)"
               >
-                <i [class]="btn.icon + ' rich-text-editor__tool-icon'" aria-hidden="true"></i>
+                @if (typeof btn.icon === 'string') {
+                  <i [class]="btn.icon + ' rich-text-editor__tool-icon'" aria-hidden="true"></i>
+                } @else {
+                  <svg
+                    class="rich-text-editor__tool-icon rich-text-editor__tool-glyph"
+                    viewBox="0 0 24 24"
+                    focusable="false"
+                    aria-hidden="true"
+                  >
+                    @for (path of btn.icon; track path) {
+                      <path [attr.d]="path" />
+                    }
+                  </svg>
+                }
               </button>
             }
           </div>

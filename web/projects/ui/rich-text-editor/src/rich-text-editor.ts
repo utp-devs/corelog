@@ -34,6 +34,7 @@ import { RichTextView } from '@corelog/ui/rich-text-view';
 import { AppTooltip } from '@corelog/ui/tooltip';
 
 import { clearDraft, readDraft, writeDraft } from './draft';
+import { EDITOR_GLYPHS } from './rich-text-editor-glyphs';
 import { detectTrigger, type Trigger, type TriggerKind } from './trigger';
 import type { IssueLite, UserLite } from './types';
 
@@ -64,7 +65,8 @@ type EditorCommand = 'mention' | 'issue' | 'image';
 interface FormatButton {
   readonly action: ToolbarAction | EditorCommand;
   readonly label: string;
-  readonly icon: string;
+  /** Icon font classes, or the stroke paths of a glyph when the font has no fitting icon. */
+  readonly icon: string | readonly string[];
 }
 
 interface ToolGroup {
@@ -76,32 +78,35 @@ const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/web
 const SEARCH_DEBOUNCE_MS = 150;
 const DRAFT_DEBOUNCE_MS = 400;
 
-/** Toolbar groups, separated by a divider: headings | text | lists | blocks | inserts. One icon set (PrimeIcons). */
+/**
+ * Toolbar groups, separated by a divider: headings | text | lists | blocks | inserts. PrimeIcons,
+ * plus own glyphs for the formatting tools the icon font lacks.
+ */
 const TOOL_GROUPS: readonly ToolGroup[] = [
   {
     name: 'Encabezados',
-    buttons: [{ action: 'heading', label: 'Encabezado', icon: 'pi pi-heading' }],
+    buttons: [{ action: 'heading', label: 'Encabezado', icon: EDITOR_GLYPHS.heading }],
   },
   {
     name: 'Texto',
     buttons: [
-      { action: 'bold', label: 'Negrita', icon: 'pi pi-bold' },
-      { action: 'italic', label: 'Cursiva', icon: 'pi pi-italic' },
-      { action: 'strikethrough', label: 'Tachado', icon: 'pi pi-strikethrough' },
+      { action: 'bold', label: 'Negrita', icon: EDITOR_GLYPHS.bold },
+      { action: 'italic', label: 'Cursiva', icon: EDITOR_GLYPHS.italic },
+      { action: 'strikethrough', label: 'Tachado', icon: EDITOR_GLYPHS.strikethrough },
     ],
   },
   {
     name: 'Listas',
     buttons: [
       { action: 'bulletList', label: 'Lista con viñetas', icon: 'pi pi-list' },
-      { action: 'numberedList', label: 'Lista numerada', icon: 'pi pi-list-ol' },
+      { action: 'numberedList', label: 'Lista numerada', icon: EDITOR_GLYPHS.numberedList },
       { action: 'taskList', label: 'Lista de tareas', icon: 'pi pi-list-check' },
     ],
   },
   {
     name: 'Bloques',
     buttons: [
-      { action: 'quote', label: 'Cita', icon: 'pi pi-block-quote' },
+      { action: 'quote', label: 'Cita', icon: EDITOR_GLYPHS.quote },
       { action: 'code', label: 'Código en línea', icon: 'pi pi-code' },
       { action: 'codeBlock', label: 'Bloque de código', icon: 'pi pi-file' },
       { action: 'link', label: 'Enlace', icon: 'pi pi-link' },
